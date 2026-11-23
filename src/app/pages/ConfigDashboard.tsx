@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router';
-import { Users, Tag, Store, Ticket, Package, CreditCard, Calendar, SlidersHorizontal, Printer } from 'lucide-react';
+import { Users, Tag, Store, Ticket, Package, CreditCard, Calendar, SlidersHorizontal, Printer, Receipt } from 'lucide-react';
 
 interface ConfigCardProps {
   title: string;
@@ -80,6 +80,12 @@ export function ConfigDashboard() {
       description: 'Configura los datos para el envío de correo',
       icon: SlidersHorizontal,
       path: '/configuracion/parametrizaciones',
+    },
+    {
+      title: 'Facturas',
+      description: 'Consulta y elimina facturas registradas',
+      icon: Receipt,
+      path: '/configuracion/facturas',
     },
     {
       title: 'Impresora POS',

@@ -12,6 +12,7 @@ import { MetodosPagoCRUD } from '@/app/pages/crud/MetodosPagoCRUD';
 import { EventosCampanas } from '@/app/pages/EventosCampanas';
 import { Parametrizaciones } from '@/app/pages/Parametrizaciones';
 import { ImpresoraPOS } from '@/app/pages/ImpresoraPOS';
+import { FacturasAdmin } from '@/app/pages/FacturasAdmin';
 import { ManualImpresoraPOS } from '@/app/pages/ManualImpresoraPOS';
 import { Registro } from '@/app/pages/Registro';
 import { Consentimiento } from '@/app/pages/Consentimiento';
@@ -61,6 +62,7 @@ export default function App() {
       <Route path="configuracion/metodos-pago" element={<MetodosPagoCRUD />} />
       <Route path="configuracion/eventos-campanas" element={<EventosCampanas />} />
       <Route path="configuracion/parametrizaciones" element={<Parametrizaciones />} />
+      <Route path="configuracion/facturas" element={<FacturasAdmin />} />
       <Route path="configuracion/impresora-pos" element={<ImpresoraPOS />} />
       <Route path="configuracion/impresora-pos/manual" element={<ManualImpresoraPOS />} />
       <Route path="registro" element={<Registro />} />

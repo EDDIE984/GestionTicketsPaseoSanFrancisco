@@ -197,3 +197,134 @@ export async function fetchEventosActivos() {
     }>;
   }>;
 }
+
+// ============================================================
+// Administración de facturas (Configuración > Facturas)
+// ============================================================
+
+export interface EventoVigencia {
+  activo: boolean;
+  fecha_inicio: string;
+  fecha_fin: string;
+}
+
+export function esCampaniaVigente(evento: EventoVigencia | null | undefined, ahora = new Date()): boolean {
+  if (!evento || !evento.activo) return false;
+  const inicio = new Date(evento.fecha_inicio).getTime();
+  const fin = new Date(evento.fecha_fin).getTime();
+  const now = ahora.getTime();
+  return Number.isFinite(inicio) && Number.isFinite(fin) && now >= inicio && now <= fin;
+}
+
+export const LIMITE_FACTURAS_ADMIN = 500;
+
+export interface FiltrosFacturasAdmin {
+  eventoId?: string;
+  localId?: string;
+  /** Fecha local YYYY-MM-DD (inclusive) */
+  desde?: string;
+  /** Fecha local YYYY-MM-DD (inclusive) */
+  hasta?: string;
+  ticketsImpresos?: boolean;
+}
+
+export interface FacturaAdmin extends Factura {
+  clientes: { nombre: string; apellido: string; cedula: string } | null;
+  eventos_campanas: ({ nombre: string } & EventoVigencia) | null;
+  locales: { nombre: string } | null;
+  usuarios: { nombre: string } | null;
+  factura_metodos_pago: Array<{
+    id: string;
+    monto: number;
+    metodos_pago: { nombre: string } | null;
+    cupones: { nombre: string } | null;
+  }>;
+}
+
+function inicioDiaLocalISO(fecha: string, diasExtra = 0): string {
+  const [anio, mes, dia] = fecha.split('-').map(Number);
+  return new Date(anio, mes - 1, dia + diasExtra).toISOString();
+}
+
+export async function fetchFacturasAdmin(filtros: FiltrosFacturasAdmin): Promise<FacturaAdmin[]> {
+  let query = supabase
+    .from('facturas')
+    .select(`
+      *,
+      clientes(nombre, apellido, cedula),
+      eventos_campanas(nombre, activo, fecha_inicio, fecha_fin),
+      locales(nombre),
+      usuarios(nombre),
+      factura_metodos_pago(
+        id,
+        monto,
+        metodos_pago(nombre),
+        cupones(nombre)
+      )
+    `)
+    .order('fecha_registro', { ascending: false })
+    .limit(LIMITE_FACTURAS_ADMIN);
+
+  if (filtros.eventoId) query = query.eq('evento_id', filtros.eventoId);
+  if (filtros.localId) query = query.eq('local_id', filtros.localId);
+  if (filtros.desde) query = query.gte('fecha_registro', inicioDiaLocalISO(filtros.desde));
+  if (filtros.hasta) query = query.lt('fecha_registro', inicioDiaLocalISO(filtros.hasta, 1));
+  if (filtros.ticketsImpresos !== undefined) query = query.eq('tickets_impresos', filtros.ticketsImpresos);
+
+  const { data, error } = await query;
+  if (error) throw error;
+  return (data ?? []) as FacturaAdmin[];
+}
+
+export interface CalculoSaldoPosterior {
+  numero_factura: string;
+  fecha: string;
+  saldo_anterior: { antes: number; despues: number };
+  saldo_nuevo: { antes: number; despues: number };
+  tickets: number;
+  ajustado_a_cero: boolean;
+}
+
+export interface CalculoSaldoMetodo {
+  metodo_pago_id: string | null;
+  metodo_pago_nombre: string;
+  saldo_actual: number;
+  factura: { saldo_anterior: number; saldo_nuevo: number; aporte: number; tickets: number };
+  posteriores: CalculoSaldoPosterior[];
+  saldo_final: number;
+}
+
+export interface CalculoEliminacionFactura {
+  simulacion: boolean;
+  numero_factura: string;
+  cliente: string | null;
+  monto_total: number;
+  total_entregables: number;
+  tickets_impresos: boolean;
+  metodos: CalculoSaldoMetodo[];
+  reverso_id: string | null;
+}
+
+async function llamarEliminarFacturaAdmin(params: {
+  facturaId: string;
+  usuarioId: string;
+  motivo?: string;
+  simular: boolean;
+}): Promise<CalculoEliminacionFactura> {
+  const { data, error } = await supabase.rpc('eliminar_factura_admin', {
+    p_factura_id: params.facturaId,
+    p_usuario_id: params.usuarioId,
+    p_motivo: params.motivo?.trim() || null,
+    p_simular: params.simular,
+  });
+  if (error) throw new Error(error.message);
+  return data as CalculoEliminacionFactura;
+}
+
+export function simularEliminacionFactura(facturaId: string, usuarioId: string) {
+  return llamarEliminarFacturaAdmin({ facturaId, usuarioId, simular: true });
+}
+
+export function eliminarFacturaAdmin(params: { facturaId: string; usuarioId: string; motivo: string }) {
+  return llamarEliminarFacturaAdmin({ ...params, simular: false });
+}

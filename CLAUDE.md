@@ -34,6 +34,7 @@ All routes are nested under `<Layout />`:
 | `/configuracion/metodos-pago` | `MetodosPagoCRUD` |
 | `/configuracion/eventos-campanas` | `EventosCampanas` |
 | `/configuracion/parametrizaciones` | `Parametrizaciones` — SMTP/email settings |
+| `/configuracion/facturas` | `FacturasAdmin` — Admin-only invoice list; deletes invoices of active campaigns recalculating client saldo |
 | `/registro` | `Registro` |
 | `/consentimiento/:token` | `Consentimiento` — public consent form sent by email |
 | `/reporteria` | `Reporteria` |
@@ -80,6 +81,7 @@ Database SQL files:
 - `supabase_schema.sql` — full schema.
 - `supabase_parametrizaciones_correo.sql` — incremental table for SMTP/email settings.
 - `supabase_formularios_consentimiento.sql` — incremental table for consent links and acceptance.
+- `supabase_eliminar_factura_admin.sql` — RPC `eliminar_factura_admin` (Admin only, active campaigns only; `p_simular` returns the saldo recalculation preview without writing).
 
 ## Email Configuration And Testing
 
