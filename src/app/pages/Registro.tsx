@@ -40,7 +40,8 @@ import { Badge } from '@/app/components/ui/badge';
 import { toast } from 'sonner';
 import { CheckCircle2, X, Printer, PlusCircle, FileStack, LoaderCircle, RotateCcw, FileDown } from 'lucide-react';
 import { useAuth } from '@/app/components/AuthContext';
-import { consultarCedula } from '@/lib/api/cedula';
+// TODO: Servicio de consulta de cédula caído (dic 2026). Descomentar para reactivar.
+// import { consultarCedula } from '@/lib/api/cedula';
 import { enviarConsentimientoCliente } from '@/lib/api/consentimientos';
 import { fetchClienteByCedula, upsertCliente } from '@/lib/api/clientes';
 import {
@@ -762,27 +763,33 @@ export function Registro() {
       const clienteExiste = await cargarClienteGuardado(cedulaLimpia);
       if (clienteExiste) return;
 
-      const datos = await consultarCedula(cedulaLimpia);
-      if (!datos?.cedula && !datos?.nombre) {
-        toast.error('No se encontró información para la cédula ingresada');
-        return;
-      }
+      // TODO: Servicio de consulta de cédula caído (dic 2026). Descomentar para reactivar
+      // y eliminar el aviso temporal de abajo.
+      // const datos = await consultarCedula(cedulaLimpia);
+      // if (!datos?.cedula && !datos?.nombre) {
+      //   toast.error('No se encontró información para la cédula ingresada');
+      //   return;
+      // }
+      //
+      // const { nombres, apellidos } = separarNombreCompleto(datos.nombre);
+      // const direccionApi = construirDireccion(
+      //   datos.lugarDomicilio,
+      //   datos.calleDomicilio,
+      //   datos.numeracionDomicilio
+      // );
+      // const generoApi = normalizarGenero(datos.genero);
+      //
+      // setCedula(datos.cedula ?? cedulaLimpia);
+      // setNombre(nombres);
+      // setApellido(apellidos);
+      // if (direccionApi) setDireccion(direccionApi);
+      // if (generoApi) setGenero(generoApi);
+      // setUltimaCedulaConsultada(cedulaLimpia);
+      // toast.success('Datos de cédula cargados');
 
-      const { nombres, apellidos } = separarNombreCompleto(datos.nombre);
-      const direccionApi = construirDireccion(
-        datos.lugarDomicilio,
-        datos.calleDomicilio,
-        datos.numeracionDomicilio
-      );
-      const generoApi = normalizarGenero(datos.genero);
-
-      setCedula(datos.cedula ?? cedulaLimpia);
-      setNombre(nombres);
-      setApellido(apellidos);
-      if (direccionApi) setDireccion(direccionApi);
-      if (generoApi) setGenero(generoApi);
+      // Aviso temporal mientras el servicio de cédula está desactivado.
       setUltimaCedulaConsultada(cedulaLimpia);
-      toast.success('Datos de cédula cargados');
+      toast.info('Cliente nuevo: ingresa los datos manualmente');
     } catch {
       toast.error('No se pudo consultar la cédula');
     } finally {
