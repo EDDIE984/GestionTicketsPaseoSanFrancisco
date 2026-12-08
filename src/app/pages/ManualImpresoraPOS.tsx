@@ -31,10 +31,10 @@ const pasosActualizacionContingencia = [
   'Esta actualización se hace PC por PC. Las cajas que todavía no se actualizan siguen registrando e imprimiendo con normalidad.',
   'En la PC a actualizar, entra al sistema con tu usuario > Configuración > Impresora POS y descarga el instalador de Windows (.zip).',
   'Descomprime el .zip y ejecuta Instalar.bat, igual que la instalación anterior. No hace falta desinstalar nada antes.',
-  'Revisa que en el escritorio aparezca el acceso directo "Tickets - Contingencia".',
+  'Revisa que en el escritorio aparezca el acceso directo "Tickets - Contingencia". Ese acceso abre en el navegador la dirección http://127.0.0.1:3010/contingencia (también puedes escribirla directamente).',
   'Vuelve al sistema, inicia sesión y registra o imprime una factura normal: debe funcionar igual que antes.',
   'Abre la carpeta %LOCALAPPDATA%\\PaseoTicketPrinterData\\contingencia (pégala en la barra del Explorador de archivos). Unos segundos después de iniciar sesión debe aparecer config.json. Si aparece, esa PC ya está lista para trabajar sin internet.',
-  'Opcional: desconecta el cable de red, abre "Tickets - Contingencia", inicia sesión con tu mismo usuario y registra una factura de prueba para ver que imprime. Vuelve a conectar el cable al terminar.',
+  'Opcional: desconecta el cable de red, abre "Tickets - Contingencia" (o http://127.0.0.1:3010/contingencia en el navegador), inicia sesión con tu mismo usuario y registra una factura de prueba para ver que imprime. Vuelve a conectar el cable al terminar.',
 ];
 
 const avisosContingencia = [
@@ -209,6 +209,17 @@ export function ManualImpresoraPOS() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
+            <div className="rounded-lg border-2 border-amber-300 bg-amber-50 p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">
+                Dirección del modo contingencia (sin internet)
+              </p>
+              <p className="mt-1 select-all break-all font-mono text-xl font-semibold text-amber-950">
+                http://127.0.0.1:3010/contingencia
+              </p>
+              <p className="mt-1 text-sm text-amber-900">
+                Solo funciona en una caja que ya tiene el conector nuevo instalado. Se usa con el mismo usuario y contraseña del sistema.
+              </p>
+            </div>
             <ol className="space-y-4">
               {pasosActualizacionContingencia.map((paso, index) => (
                 <Paso key={paso} index={index + 1} text={paso} />
