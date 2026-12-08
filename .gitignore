@@ -15,3 +15,7 @@ dist/
 
 # OS
 .DS_Store
+
+# Aplicativo de contingencia compilado (npm run build:contingencia)
+printer-connector/public/contingencia/
+printer-connector/data/

@@ -5,6 +5,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
+import { crearContingencia } from './contingencia.js';
 
 function loadLocalEnv() {
   const envPath = path.resolve('.env');
@@ -43,6 +44,13 @@ const CANCEL_TIMEOUT_MS = Number(process.env.PRINTER_CANCEL_TIMEOUT_MS || 5000);
 const PRINT_TIMEOUT_MS = Number(process.env.PRINTER_PRINT_TIMEOUT_MS || 30000);
 const WORKER_STARTUP_TIMEOUT_MS = Number(process.env.PRINTER_WORKER_STARTUP_TIMEOUT_MS || 600000);
 const PRINTER_TOKEN = process.env.PRINTER_TOKEN || '';
+// Contingencia: carpeta fuera de la instalación para que reinstalar la
+// consola no borre los registros (el instalador define PRINTER_CONTINGENCIA_DIR).
+const CONTINGENCIA_DIR = path.resolve(
+  process.env.PRINTER_CONTINGENCIA_DIR || path.join(DATA_DIR, 'contingencia')
+);
+const CONTINGENCIA_PUBLIC_DIR = path.resolve('printer-connector/public/contingencia');
+const CONTINGENCIA_CLAVE_PUBLICA = path.resolve('printer-connector/contingencia-clave-publica.pem');
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(SPOOL_DIR, { recursive: true });
@@ -538,12 +546,23 @@ function createJob(payload) {
   return job;
 }
 
+const contingencia = crearContingencia({
+  dataDir: CONTINGENCIA_DIR,
+  publicDir: CONTINGENCIA_PUBLIC_DIR,
+  clavePublicaPath: CONTINGENCIA_CLAVE_PUBLICA,
+  createJob,
+  readBody,
+});
+
 const server = http.createServer(async (request, response) => {
+  const url = new URL(request.url || '/', `http://${request.headers.host}`);
+
+  // Modo contingencia: rutas propias con su login; no usan X-Printer-Token.
+  if (await contingencia.handle(request, response, url)) return;
+
   if (request.method === 'OPTIONS') {
     return json(response, 204, {});
   }
-
-  const url = new URL(request.url || '/', `http://${request.headers.host}`);
 
   try {
     if (!isAuthorized(request)) {
@@ -643,6 +662,7 @@ server.listen(PORT, HOST, () => {
         ? ` (${PRINTER_NAME || 'sin PRINTER_NAME'})`
         : ` (spool ${SPOOL_DIR})`;
   console.log(`Modo: ${MODE}${modeDetail}`);
+  console.log(`Contingencia: http://${HOST}:${PORT}/contingencia (datos en ${CONTINGENCIA_DIR})`);
 
   if (MODE === 'system' && process.platform === 'win32') {
     console.log('Iniciando worker RAW de Windows...');

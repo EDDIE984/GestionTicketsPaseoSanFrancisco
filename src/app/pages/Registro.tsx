@@ -58,6 +58,10 @@ import { fetchMetodosPago } from '@/lib/api/metodos-pago';
 import { fetchSaldosCliente, fetchSaldoPorCliente, fetchHistorialSaldoEvento, registrarMovimientosSaldoFactura, type SaldoMetodoPago } from '@/lib/api/saldo';
 import { enviarTicketsACola, esperarTrabajoImpresion, type PosTicket } from '@/lib/api/pos-printer';
 import type { FacturaVista } from '@/lib/types';
+import {
+  calcularResultadoMetodos as calcularResultadoMetodosBase,
+  resolverParametrosCalculo as resolverParametrosCalculoBase,
+} from '@/lib/calculo-tickets';
 
 interface MetodoPagoLocal {
   id: string;
@@ -381,21 +385,9 @@ export function Registro() {
     return metodosPago.reduce((sum, m) => sum + m.monto, 0);
   };
 
-  const resolverParametrosCalculo = (evento: EventoActivo | undefined, localSeleccionadoId: string) => {
-    const local = localesDisponibles.find((item) => item.id === localSeleccionadoId);
-    const reglas = (evento?.evento_reglas_calculo ?? []).filter((regla) => regla.activo);
-    const reglaLocal = reglas.find((regla) => !regla.aplica_todos && regla.evento_regla_locales.some((item) => item.local_id === localSeleccionadoId));
-    const reglaCategoria = reglas.find((regla) => regla.aplica_todos && regla.categoria_id === local?.categoria_id);
-    const regla = reglaLocal ?? reglaCategoria ?? null;
-
-    return {
-      regla,
-      categoriaId: local?.categoria_id ?? '',
-      valorMinimo: regla?.valor_minimo ?? evento?.valor_minimo ?? 0,
-      valorMaximo: regla?.valor_maximo ?? evento?.valor_maximo ?? 0,
-      acumulaSaldo: regla?.acumula_saldo ?? true,
-    };
-  };
+  // Cálculo compartido con el aplicativo de contingencia (src/lib/calculo-tickets.ts).
+  const resolverParametrosCalculo = (evento: EventoActivo | undefined, localSeleccionadoId: string) =>
+    resolverParametrosCalculoBase(evento, localesDisponibles, localSeleccionadoId);
   const parametrosCalculoActual = resolverParametrosCalculo(eventoSeleccionado, localId);
 
   const totalMetodosCoincideConFactura = () => {
@@ -440,59 +432,7 @@ export function Registro() {
     metodos: MetodoPagoLocal[],
     saldosActuales: Record<string, number>,
     acumulaSaldo = true,
-  ) => {
-    const valorMinimo = evento?.valor_minimo ?? 0;
-    const valorMaximo = evento?.valor_maximo ?? 0;
-    const montoFactura = metodos.reduce((total, metodo) => total + metodo.monto, 0);
-
-    if (!valorMinimo || valorMinimo <= 0 || !Number.isFinite(montoFactura) || montoFactura <= 0) {
-      return {
-        tickets: 0,
-        saldosNuevos: { ...saldosActuales },
-        excedenteDescartado: 0,
-        metodos: metodos.map((metodo) => ({ ...metodo, entregablesCalculados: 0 })),
-      };
-    }
-
-    const montoPermitido = valorMaximo > 0 ? Math.min(montoFactura, valorMaximo) : montoFactura;
-    const excedenteDescartado = valorMaximo > 0 ? Math.max(montoFactura - valorMaximo, 0) : 0;
-    let montoPermitidoRestante = montoPermitido;
-    let tickets = 0;
-    const saldosNuevos = { ...saldosActuales };
-
-    const metodosCalculados = metodos.map((metodo) => {
-      const montoAplicable = Math.min(metodo.monto, montoPermitidoRestante);
-      montoPermitidoRestante = Math.max(montoPermitidoRestante - montoAplicable, 0);
-      const saldoMetodo = saldosActuales[metodo.id] ?? 0;
-      const saldoAplicable = acumulaSaldo ? saldoMetodo : 0;
-      const montoDisponible = montoAplicable + saldoAplicable;
-      const multiplicador = Math.max(metodo.cuponNumero ?? 1, 1);
-      const ticketsBase = Math.floor(montoDisponible / valorMinimo);
-      const ticketsMetodo = ticketsBase * multiplicador;
-      tickets += ticketsMetodo;
-
-      if (acumulaSaldo) {
-        const unidadesBaseConsumidas = Math.ceil(ticketsMetodo / multiplicador);
-        saldosNuevos[metodo.id] = Math.max(montoDisponible - (unidadesBaseConsumidas * valorMinimo), 0);
-      }
-
-      return {
-        ...metodo,
-        entregablesCalculados: ticketsMetodo,
-        saldoAnterior: saldoMetodo,
-        saldoNuevo: parseFloat((saldosNuevos[metodo.id] ?? saldoMetodo).toFixed(2)),
-      };
-    });
-
-    return {
-      tickets,
-      saldosNuevos: Object.fromEntries(
-        Object.entries(saldosNuevos).map(([metodoId, saldo]) => [metodoId, parseFloat(saldo.toFixed(2))]),
-      ),
-      excedenteDescartado: parseFloat(excedenteDescartado.toFixed(2)),
-      metodos: metodosCalculados,
-    };
-  };
+  ) => calcularResultadoMetodosBase(evento, metodos, saldosActuales, acumulaSaldo);
 
   const calcularSaldosAGenerar = () => {
     if (!eventoSeleccionado) return [];
