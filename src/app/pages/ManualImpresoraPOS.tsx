@@ -1,4 +1,4 @@
-import { ArrowLeft, CheckCircle2, Download, Monitor, Printer, RefreshCcw, Settings, ShieldCheck, Terminal, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Download, Monitor, Printer, RefreshCcw, RotateCcw, Settings, ShieldCheck, Terminal, TriangleAlert, WifiOff } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/app/components/ui/card';
 import { Badge } from '@/app/components/ui/badge';
@@ -11,19 +11,47 @@ const pasosMac = [
   'Abre el archivo .dmg y ejecuta Instalar.command.',
   'Regresa a Configuración > Impresora POS y presiona Actualizar.',
   'Presiona Ticket de prueba y confirma que la impresora corte el papel.',
+  'El aplicativo de contingencia se abre en el navegador con la dirección http://127.0.0.1:3010/contingencia (guárdala en favoritos).',
 ];
 
 const pasosWindows = [
   'Conecta la impresora POS por USB y enciéndela.',
   'Instala el driver de la Epson desde Windows.',
   'Verifica en Impresoras y escáneres que la impresora aparezca instalada.',
-  'Descarga el instalador para Windows desde Configuración > Impresora POS.',
-  'Ejecuta el archivo .exe y acepta la instalación.',
+  'Verifica que Node.js LTS esté instalado (las cajas que ya imprimen lo tienen).',
+  'Descarga el instalador para Windows (.zip) desde Configuración > Impresora POS.',
+  'Clic derecho sobre el .zip > Extraer todo. Abre la carpeta extraída PaseoTicketPrinter.',
+  'Doble clic en Instalar.bat y espera el mensaje final; presiona una tecla para cerrar la ventana.',
+  'Confirma que en el escritorio apareció el acceso directo "Tickets - Contingencia".',
   'Regresa al sistema y presiona Actualizar en Impresora POS.',
   'Presiona Ticket de prueba y valida la impresión.',
 ];
 
+const pasosActualizacionContingencia = [
+  'Esta actualización se hace PC por PC. Las cajas que todavía no se actualizan siguen registrando e imprimiendo con normalidad.',
+  'En la PC a actualizar, entra al sistema con tu usuario > Configuración > Impresora POS y descarga el instalador de Windows (.zip).',
+  'Descomprime el .zip y ejecuta Instalar.bat, igual que la instalación anterior. No hace falta desinstalar nada antes.',
+  'Revisa que en el escritorio aparezca el acceso directo "Tickets - Contingencia".',
+  'Vuelve al sistema, inicia sesión y registra o imprime una factura normal: debe funcionar igual que antes.',
+  'Abre la carpeta %LOCALAPPDATA%\\PaseoTicketPrinterData\\contingencia (pégala en la barra del Explorador de archivos). Unos segundos después de iniciar sesión debe aparecer config.json. Si aparece, esa PC ya está lista para trabajar sin internet.',
+  'Opcional: desconecta el cable de red, abre "Tickets - Contingencia", inicia sesión con tu mismo usuario y registra una factura de prueba para ver que imprime. Vuelve a conectar el cable al terminar.',
+];
+
+const avisosContingencia = [
+  'Activar el bloqueo por contingencia afecta a TODAS las cajas al mismo tiempo (comparten la base de datos). Si quieres probarlo, hazlo fuera del horario de atención.',
+  'El bloqueo solo lo activa y desactiva el usuario edison.sosa@onewayec.com.',
+  'Los registros de contingencia se guardan en PaseoTicketPrinterData, fuera de la carpeta de instalación: reinstalar el conector no los borra.',
+];
+
 const problemas = [
+  {
+    titulo: 'No aparece config.json después de actualizar',
+    detalle: 'Cierra sesión y vuelve a entrar al sistema en esa PC, espera unos segundos y revisa otra vez. Si sigue sin aparecer, confirma en Impresora POS que la consola esté Conectada y reporta el caso a soporte.',
+  },
+  {
+    titulo: 'No aparece el acceso directo "Tickets - Contingencia"',
+    detalle: 'El aplicativo igual funciona: abre en el navegador http://127.0.0.1:3010/contingencia. Si la página no carga, vuelve a ejecutar Instalar.bat.',
+  },
   {
     titulo: 'La consola aparece como No detectada',
     detalle: 'El conector local no está instalado o no está corriendo. Reinicia la computadora y vuelve a entrar a Impresora POS.',
@@ -137,6 +165,7 @@ export function ManualImpresoraPOS() {
               ['Seguridad activa', 'Debe indicar Token local activo.'],
               ['Cola sin errores', 'Pendientes, Imprimiendo y Errores deben estar en cero antes de iniciar operación.'],
               ['Ticket de prueba', 'Debe imprimir y cortar un ticket desde el botón Ticket de prueba.'],
+              ['Contingencia lista', 'Existe el acceso directo "Tickets - Contingencia" y, tras iniciar sesión, aparece config.json en %LOCALAPPDATA%\\PaseoTicketPrinterData\\contingencia.'],
             ].map(([titulo, detalle]) => (
               <div key={titulo} className="flex gap-3 rounded-lg border bg-white p-4">
                 <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
@@ -164,6 +193,65 @@ export function ManualImpresoraPOS() {
                 <p className="mt-1 text-sm leading-6 text-amber-800">{problema.detalle}</p>
               </div>
             ))}
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[1.4fr_1fr]">
+        <Card className="rounded-lg border-amber-200">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <WifiOff className="h-5 w-5 text-amber-600" />
+              Actualizar una caja al modo contingencia
+            </CardTitle>
+            <CardDescription>
+              Pasos exactos para instalar el conector nuevo (con el aplicativo para trabajar sin internet) en cada computadora Windows.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            <ol className="space-y-4">
+              {pasosActualizacionContingencia.map((paso, index) => (
+                <Paso key={paso} index={index + 1} text={paso} />
+              ))}
+            </ol>
+            <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-4">
+              {avisosContingencia.map((aviso) => (
+                <p key={aviso} className="flex gap-2 text-sm leading-6 text-amber-900">
+                  <TriangleAlert className="mt-1 h-4 w-4 shrink-0" />
+                  {aviso}
+                </p>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-lg">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <RotateCcw className="h-5 w-5" />
+              Si algo sale mal en una caja
+            </CardTitle>
+            <CardDescription>Volver al conector anterior solo en esa computadora.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ol className="space-y-4">
+              {[
+                'Descarga el conector anterior desde el enlace de abajo.',
+                'Descomprímelo y ejecuta Instalar.bat, como en cualquier instalación.',
+                'Presiona Ticket de prueba en Impresora POS para confirmar que imprime.',
+                'Las demás cajas no se ven afectadas. Avisa a soporte para revisar el caso.',
+              ].map((paso, index) => (
+                <Paso key={paso} index={index + 1} text={paso} />
+              ))}
+            </ol>
+            <a
+              href="/installers/respaldo/paseo-ticket-printer-windows-pre-contingencia.zip"
+              download
+              className="mt-5 flex items-center justify-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50"
+            >
+              <Download className="h-4 w-4" />
+              Conector anterior (Windows)
+            </a>
           </CardContent>
         </Card>
       </div>
