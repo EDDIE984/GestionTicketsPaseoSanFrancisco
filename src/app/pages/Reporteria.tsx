@@ -929,13 +929,25 @@ export function Reporteria() {
             </CardHeader>
             <CardContent className="space-y-3">
               {vigencia.desde && vigencia.hasta ? (
-                <div className="flex items-center gap-2 rounded-md border border-teal-100 bg-teal-50 px-3 py-2 text-xs text-teal-900">
-                  <TrendingUp className="h-3.5 w-3.5 shrink-0" />
-                  <span>
-                    Vigencia: <span className="font-medium">{formatFechaKey(vigencia.desde, FORMATO_CORTO)}</span>
-                    {' – '}
-                    <span className="font-medium">{formatFechaKey(vigencia.hasta, FORMATO_CORTO)}</span>
-                  </span>
+                <div className="rounded-md border border-teal-100 bg-teal-50 px-3 py-2 text-xs text-teal-900">
+                  <div className="flex items-start gap-2">
+                    <CalendarRange className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-medium uppercase tracking-wide text-teal-700">
+                        Rango consultado
+                      </div>
+                      {rangoFechas.desde && rangoFechas.hasta ? (
+                        <div className="font-semibold">
+                          {formatFechaKey(rangoFechas.desde, FORMATO_CORTO)} – {formatFechaKey(rangoFechas.hasta, FORMATO_CORTO)}
+                        </div>
+                      ) : (
+                        <div className="text-teal-800">Sin fechas seleccionadas</div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="mt-1.5 border-t border-teal-100 pt-1.5 text-[11px] text-teal-800/80">
+                    Vigencia de la campaña: {formatFechaKey(vigencia.desde, FORMATO_CORTO)} – {formatFechaKey(vigencia.hasta, FORMATO_CORTO)}
+                  </div>
                 </div>
               ) : (
                 <p className="text-xs text-slate-500">Selecciona una campaña para habilitar el rango.</p>
