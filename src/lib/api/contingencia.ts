@@ -36,11 +36,30 @@ export async function fetchEstadoContingencia(): Promise<EstadoContingencia> {
   return data as EstadoContingencia;
 }
 
+export class ContingenciaSinLotesError extends Error {}
+
+export const MENSAJE_API_NO_DISPONIBLE =
+  'Las funciones del servidor (/api) no están disponibles. En local ejecuta "npx vercel dev" en lugar de "npm run dev".';
+
+// Con "npm run dev" Vite no ejecuta /api: responde 404, o 200 con el código
+// fuente del archivo. Solo se acepta una respuesta JSON real.
+async function leerRespuestaApi(response: Response): Promise<Record<string, any>> {
+  const tipo = response.headers.get('content-type') ?? '';
+  if (!tipo.includes('application/json')) throw new Error(MENSAJE_API_NO_DISPONIBLE);
+  const data = await response.json().catch(() => null);
+  if (!data || typeof data !== 'object') throw new Error(MENSAJE_API_NO_DISPONIBLE);
+  return data;
+}
+
 export async function fetchBloqueoContingencia() {
   const response = await fetch('/api/contingencia-bloqueo');
-  const data = await response.json().catch(() => ({}));
+  const data = await leerRespuestaApi(response);
   if (!response.ok) throw new Error(data.message || 'No se pudo consultar el estado de contingencia');
-  return data as { estado: EstadoContingencia; historial: HistorialContingencia[]; supervisor: string };
+  return {
+    estado: (data.estado ?? { activo: false }) as EstadoContingencia,
+    historial: (Array.isArray(data.historial) ? data.historial : []) as HistorialContingencia[],
+    supervisor: String(data.supervisor ?? SUPERVISOR_CONTINGENCIA_EMAIL),
+  };
 }
 
 export interface ConfigContingenciaSellada {
@@ -58,8 +77,9 @@ async function pedirConfigContingencia(body: Record<string, unknown>) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  const data = await response.json().catch(() => ({}));
+  const data = await leerRespuestaApi(response);
   if (!response.ok) throw new Error(data.message || 'No se pudo generar la configuración de contingencia');
+  if (!data.datos || !data.firma) throw new Error('La configuración recibida del servidor no es válida');
   return data as ConfigContingenciaSellada;
 }
 
@@ -124,9 +144,9 @@ export async function importarRegistrosContingencia(params: {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ usuario_id: params.usuarioId, archivos: params.archivos, simular: params.simular }),
   });
-  const data = await response.json().catch(() => ({}));
+  const data = await leerRespuestaApi(response);
   if (!response.ok) throw new Error(data.message || 'No se pudieron procesar los registros');
-  return data as ResultadoImportacion;
+  return data as unknown as ResultadoImportacion;
 }
 
 export interface LoteContingencia {
@@ -150,7 +170,6 @@ export async function fetchLotesContingencia(): Promise<LoteContingencia[]> {
   return (data ?? []) as unknown as LoteContingencia[];
 }
 
-export class ContingenciaSinLotesError extends Error {}
 
 export async function cambiarBloqueoContingencia(params: {
   email: string;
@@ -164,10 +183,10 @@ export async function cambiarBloqueoContingencia(params: {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(params),
   });
-  const data = await response.json().catch(() => ({}));
+  const data = await leerRespuestaApi(response);
   if (!response.ok) {
     if (data.code === 'SIN_LOTES') throw new ContingenciaSinLotesError(data.message);
     throw new Error(data.message || 'No se pudo cambiar el estado de contingencia');
   }
-  return data as { estado: EstadoContingencia };
+  return { estado: (data.estado ?? { activo: false }) as EstadoContingencia };
 }

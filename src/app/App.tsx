@@ -23,7 +23,6 @@ import { useAuth } from '@/app/components/AuthContext';
 import { ProtegidoPorContingencia } from '@/app/components/ContingenciaContext';
 import { ContingenciaBloqueo } from '@/app/pages/crud/ContingenciaBloqueo';
 import { ContingenciaSubida } from '@/app/pages/crud/ContingenciaSubida';
-import { esSupervisorContingencia } from '@/lib/api/contingencia';
 
 export default function App() {
   const { user, loading, login, logout } = useAuth();
@@ -70,9 +69,9 @@ export default function App() {
       <Route path="configuracion/impresora-pos" element={<ImpresoraPOS />} />
       <Route path="configuracion/impresora-pos/manual" element={<ManualImpresoraPOS />} />
       <Route path="configuracion/contingencia" element={<ContingenciaSubida />} />
-      {esSupervisorContingencia(user.email) && (
-        <Route path="configuracion/contingencia/bloqueo" element={<ContingenciaBloqueo />} />
-      )}
+      {/* Siempre registrada para Admin: la pantalla muestra un aviso si no es el supervisor
+          y el servidor rechaza cualquier acción de otro usuario. */}
+      <Route path="configuracion/contingencia/bloqueo" element={<ContingenciaBloqueo />} />
       <Route path="registro" element={<ProtegidoPorContingencia titulo="Registro"><Registro /></ProtegidoPorContingencia>} />
       <Route path="eventos" element={<Navigate to="/configuracion/eventos-campanas" replace />} />
       <Route path="reporteria" element={<Reporteria />} />

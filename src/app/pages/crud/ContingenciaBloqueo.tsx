@@ -67,11 +67,13 @@ export function ContingenciaBloqueo() {
     }
   }, []);
 
-  useEffect(() => {
-    void cargar();
-  }, [cargar]);
+  const esSupervisor = esSupervisorContingencia(user?.email);
 
-  if (!esSupervisorContingencia(user?.email)) {
+  useEffect(() => {
+    if (esSupervisor) void cargar();
+  }, [cargar, esSupervisor]);
+
+  if (!esSupervisor) {
     return (
       <div className="p-8">
         <Card className="mx-auto max-w-lg">
