@@ -92,3 +92,11 @@ lp -d EPSON_TM_T20III -o raw archivo.bin
 ## Diseño optimizado
 
 El ticket se imprime en texto ESC/POS puro para velocidad. Evita imprimir logo como imagen porque ralentiza mucho la Epson TM-T20.
+
+## Modo contingencia sin internet
+
+El conector también sirve el aplicativo de contingencia en `http://127.0.0.1:3010/contingencia` (rutas en `contingencia.js`). Detalle completo de operación y despliegue en `docs/contingencia.md`.
+
+- Requiere `contingencia-clave-publica.pem` en esta carpeta (`npm run contingencia:claves`) y el aplicativo compilado en `public/contingencia` (`npm run build:contingencia`).
+- Los datos (configuración del día y `registros-*.jsonl`) se guardan en `PRINTER_CONTINGENCIA_DIR`. Por defecto es `data/contingencia`; los instaladores la apuntan fuera de la carpeta de instalación.
+- Las rutas `/contingencia/*` no usan `X-Printer-Token`. Tienen su propio login offline y solo `POST /contingencia/config` acepta CORS, porque está protegido por firma.

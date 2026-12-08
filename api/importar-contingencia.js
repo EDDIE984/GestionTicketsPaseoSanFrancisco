@@ -92,7 +92,7 @@ export function verificarArchivo(nombre, contenido, obtenerClave = claveRegistro
   return { registros, errores, lineas: lineas.length };
 }
 
-function aFormatoRpc({ archivo, linea, registro }) {
+export function aFormatoRpc({ archivo, linea, registro }) {
   return {
     archivo,
     linea,

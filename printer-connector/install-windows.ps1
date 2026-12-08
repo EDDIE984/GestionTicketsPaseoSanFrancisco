@@ -1,6 +1,8 @@
 $ErrorActionPreference = "Stop"
 
 $InstallDir = Join-Path $env:LOCALAPPDATA "PaseoTicketPrinter"
+# Datos del modo contingencia: carpeta APARTE que la reinstalacion nunca borra.
+$ContingenciaDir = Join-Path $env:LOCALAPPDATA "PaseoTicketPrinterData\contingencia"
 $ProjectDir = Split-Path -Parent $PSScriptRoot
 $TaskName = "Paseo Ticket Printer"
 $PrinterName = if ($env:PRINTER_NAME) {
@@ -48,7 +50,22 @@ PRINTER_NAME=$PrinterName
 PRINTER_CONNECTOR_HOST=127.0.0.1
 PRINTER_CONNECTOR_PORT=3010
 PRINTER_TOKEN=$PrinterToken
+PRINTER_CONTINGENCIA_DIR=$ContingenciaDir
 "@ | Set-Content -Path $EnvFile -Encoding UTF8
+
+New-Item -ItemType Directory -Force -Path $ContingenciaDir | Out-Null
+
+if (-not (Test-Path (Join-Path $InstallDir "printer-connector\public\contingencia\contingencia.html"))) {
+  Write-Host "Advertencia: este instalador no incluye el aplicativo de contingencia." -ForegroundColor Yellow
+}
+if (-not (Test-Path (Join-Path $InstallDir "printer-connector\contingencia-clave-publica.pem"))) {
+  Write-Host "Advertencia: falta la clave publica de contingencia; no se aceptara la configuracion del dia." -ForegroundColor Yellow
+}
+
+Write-Host "Creando acceso directo 'Tickets - Contingencia' en el escritorio..." -ForegroundColor Cyan
+$Desktop = [Environment]::GetFolderPath("Desktop")
+$Shortcut = Join-Path $Desktop "Tickets - Contingencia.url"
+"[InternetShortcut]`r`nURL=http://127.0.0.1:3010/contingencia`r`n" | Set-Content -Path $Shortcut -Encoding ASCII
 
 Write-Host "Pre-compilando driver de impresora RAW (espera un momento)..." -ForegroundColor Cyan
 $WorkerPs1 = Join-Path $InstallDir "printer-connector\windows-raw-worker.ps1"
@@ -68,3 +85,4 @@ Start-ScheduledTask -TaskName $TaskName
 
 Write-Host "Conector instalado en $InstallDir" -ForegroundColor Green
 Write-Host "Consola local: http://127.0.0.1:3010" -ForegroundColor Green
+Write-Host "Contingencia sin internet: http://127.0.0.1:3010/contingencia (datos en $ContingenciaDir)" -ForegroundColor Green

@@ -7,10 +7,20 @@ STAGE_DIR="$BUILD_DIR/Paseo Ticket Printer"
 OUTPUT_DIR="$ROOT_DIR/public/installers"
 OUTPUT_FILE="$OUTPUT_DIR/paseo-ticket-printer-mac.dmg"
 
+if [ ! -f "$ROOT_DIR/printer-connector/contingencia-clave-publica.pem" ]; then
+  echo "Falta printer-connector/contingencia-clave-publica.pem. Ejecuta: npm run contingencia:claves"
+  exit 1
+fi
+
+# Aplicativo de contingencia sin internet (se sirve desde el conector).
+(cd "$ROOT_DIR" && npm run build:contingencia)
+
 rm -rf "$BUILD_DIR"
 mkdir -p "$STAGE_DIR" "$OUTPUT_DIR"
 
 cp -R "$ROOT_DIR/printer-connector" "$STAGE_DIR/printer-connector"
+# No empaquetar datos locales (cola, spool ni registros de prueba).
+rm -rf "$STAGE_DIR/printer-connector/data"
 cp "$ROOT_DIR/package.json" "$STAGE_DIR/package.json"
 
 cat > "$STAGE_DIR/Instalar.command" <<'EOF'

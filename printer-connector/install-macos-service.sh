@@ -18,6 +18,9 @@ PRINTER_CONNECTOR_PORT="${PRINTER_CONNECTOR_PORT:-3010}"
 PRINTER_CONNECTOR_HOST="${PRINTER_CONNECTOR_HOST:-127.0.0.1}"
 PRINTER_TOKEN="${PRINTER_TOKEN:-$PRINTER_TOKEN_FROM_ENV}"
 NODE_BIN="${NODE_BIN:-$(command -v node || true)}"
+# Datos del modo contingencia: fuera de la instalación para que no se borren.
+PRINTER_CONTINGENCIA_DIR="${PRINTER_CONTINGENCIA_DIR:-$HOME/Library/Application Support/PaseoTicketPrinterData/contingencia}"
+mkdir -p "$PRINTER_CONTINGENCIA_DIR"
 
 if [ -z "$NODE_BIN" ]; then
   echo "Node.js no esta instalado o no se encontro en PATH."
@@ -54,6 +57,8 @@ cat > "$PLIST_PATH" <<EOF
     <string>$PRINTER_CONNECTOR_HOST</string>
     <key>PRINTER_TOKEN</key>
     <string>$PRINTER_TOKEN</string>
+    <key>PRINTER_CONTINGENCIA_DIR</key>
+    <string>$PRINTER_CONTINGENCIA_DIR</string>
   </dict>
   <key>RunAtLoad</key>
   <true/>

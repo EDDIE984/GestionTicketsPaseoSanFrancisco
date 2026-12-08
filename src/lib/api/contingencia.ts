@@ -86,6 +86,70 @@ export async function descargarRespaldoContingencia(email: string, password: str
   return config;
 }
 
+export interface DetalleImportacion {
+  archivo: string | null;
+  linea: number | null;
+  pc_id: string | null;
+  numero_factura: string | null;
+  local?: string | null;
+  evento?: string | null;
+  usuario: string | null;
+  cedula: string | null;
+  cliente: string | null;
+  monto_total: number | null;
+  tickets_impresos: number | null;
+  fecha_registro: string | null;
+  estado: 'integrada' | 'duplicada' | 'error';
+  motivo: string | null;
+  factura_id: string | null;
+}
+
+export interface ResultadoImportacion {
+  simulacion: boolean;
+  lote_id: string | null;
+  integradas: number;
+  duplicadas: number;
+  errores: number;
+  detalle: DetalleImportacion[];
+  facturas_por_cliente: Record<string, string[]>;
+}
+
+export async function importarRegistrosContingencia(params: {
+  usuarioId: string;
+  archivos: Array<{ nombre: string; contenido: string }>;
+  simular: boolean;
+}) {
+  const response = await fetch('/api/importar-contingencia', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ usuario_id: params.usuarioId, archivos: params.archivos, simular: params.simular }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || 'No se pudieron procesar los registros');
+  return data as ResultadoImportacion;
+}
+
+export interface LoteContingencia {
+  id: string;
+  created_at: string;
+  integradas: number;
+  duplicadas: number;
+  errores: number;
+  archivos: Array<{ nombre: string; lineas: number }>;
+  resultado: DetalleImportacion[];
+  usuarios: { nombre: string } | null;
+}
+
+export async function fetchLotesContingencia(): Promise<LoteContingencia[]> {
+  const { data, error } = await supabase
+    .from('lotes_contingencia')
+    .select('id, created_at, integradas, duplicadas, errores, archivos, resultado, usuarios(nombre)')
+    .order('created_at', { ascending: false })
+    .limit(30);
+  if (error) return [];
+  return (data ?? []) as unknown as LoteContingencia[];
+}
+
 export class ContingenciaSinLotesError extends Error {}
 
 export async function cambiarBloqueoContingencia(params: {

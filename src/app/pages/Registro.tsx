@@ -38,7 +38,7 @@ import {
 import { Textarea } from '@/app/components/ui/textarea';
 import { Badge } from '@/app/components/ui/badge';
 import { toast } from 'sonner';
-import { CheckCircle2, X, Printer, PlusCircle, FileStack, LoaderCircle, RotateCcw, FileDown } from 'lucide-react';
+import { CheckCircle2, X, Printer, PlusCircle, FileStack, LoaderCircle, RotateCcw, FileDown, ClipboardCheck } from 'lucide-react';
 import { useAuth } from '@/app/components/AuthContext';
 // TODO: Servicio de consulta de cédula caído (dic 2026). Descomentar para reactivar.
 // import { consultarCedula } from '@/lib/api/cedula';
@@ -272,6 +272,8 @@ export function Registro() {
   const [mostrarOpcionPdfAdmin, setMostrarOpcionPdfAdmin] = useState(false);
   const [mostrarConfirmacionPdf, setMostrarConfirmacionPdf] = useState(false);
   const [confirmandoPdf, setConfirmandoPdf] = useState(false);
+  const [mostrarConfirmacionSinImprimir, setMostrarConfirmacionSinImprimir] = useState(false);
+  const [registrandoSinImprimir, setRegistrandoSinImprimir] = useState(false);
   const [motivoReverso, setMotivoReverso] = useState('');
   const [clienteId, setClienteId] = useState<string | null>(null);
   const [saldosCliente, setSaldosCliente] = useState<SaldoMetodoPago[]>([]);
@@ -1325,6 +1327,41 @@ export function Registro() {
     }
   };
 
+  // Solo Admin: los tickets ya se entregaron en papel durante una contingencia,
+  // así que se marca la factura como impresa sin enviar nada a la impresora.
+  const registrarSinImprimir = async () => {
+    if (user?.rol !== 'Admin' || impresionEnCursoRef.current || registrandoSinImprimir) return;
+
+    const facturasRegistradas = [...facturasActuales];
+    const facturaIds = facturasRegistradas
+      .map((factura) => factura.facturaId)
+      .filter((id): id is string => Boolean(id));
+
+    if (facturaIds.length !== facturasRegistradas.length) {
+      toast.error('No se pudo identificar todas las facturas para registrarlas sin imprimir');
+      return;
+    }
+
+    setRegistrandoSinImprimir(true);
+    try {
+      await marcarFacturasComoImpresas(facturaIds);
+      await enviarConsentimientosLuegoDeImprimir(facturasRegistradas);
+      sessionStorage.removeItem(REGISTRO_PENDIENTE_KEY);
+      setMostrarConfirmacionSinImprimir(false);
+      setMostrarOpcionPdfAdmin(false);
+      setMostrarDialogoTickets(false);
+      setFacturasActuales([]);
+      setFacturasPendientes([]);
+      limpiarCliente();
+      setFacturas(await fetchFacturasDelDia());
+      toast.success('Registro guardado sin imprimir (tickets ya entregados en contingencia)');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'No se pudo registrar sin imprimir');
+    } finally {
+      setRegistrandoSinImprimir(false);
+    }
+  };
+
   const reversarRegistroActual = async () => {
     if (!user) {
       toast.error('Debes iniciar sesión para reversar el registro');
@@ -2223,7 +2260,7 @@ export function Registro() {
                   onClick={cerrarTicketsSinImprimir}
                   size="default"
                   className="min-w-0 whitespace-nowrap px-2 text-xs sm:px-4 sm:text-sm"
-                  disabled={ticketsImpresos || marcandoImpresion || cerrandoSinImprimir || reversandoRegistro}
+                  disabled={ticketsImpresos || marcandoImpresion || cerrandoSinImprimir || reversandoRegistro || registrandoSinImprimir}
                 >
                   {cerrandoSinImprimir ? (
                     <LoaderCircle className="mr-1.5 hidden h-4 w-4 animate-spin min-[520px]:block" />
@@ -2237,7 +2274,7 @@ export function Registro() {
                   onClick={() => setMostrarConfirmacionReverso(true)}
                   size="default"
                   className="min-w-0 whitespace-nowrap border-red-200 px-2 text-xs text-red-700 hover:bg-red-50 hover:text-red-800 sm:px-4 sm:text-sm"
-                  disabled={ticketsImpresos || marcandoImpresion || cerrandoSinImprimir || reversandoRegistro}
+                  disabled={ticketsImpresos || marcandoImpresion || cerrandoSinImprimir || reversandoRegistro || registrandoSinImprimir}
                 >
                   {reversandoRegistro ? (
                     <LoaderCircle className="mr-1.5 hidden h-4 w-4 animate-spin min-[520px]:block" />
@@ -2255,6 +2292,7 @@ export function Registro() {
                     marcandoImpresion ||
                     cerrandoSinImprimir ||
                     reversandoRegistro ||
+                    registrandoSinImprimir ||
                     facturasActuales.every((f) => f.totalEntregables === 0)
                   }
                 >
@@ -2272,10 +2310,23 @@ export function Registro() {
                     onClick={imprimirTicketsEnPdf}
                     size="default"
                     className="col-span-3 w-full border-blue-300 text-blue-700 hover:bg-blue-50 hover:text-blue-800"
-                    disabled={marcandoImpresion || cerrandoSinImprimir || reversandoRegistro || facturasActuales.every((f) => f.totalEntregables === 0)}
+                    disabled={marcandoImpresion || cerrandoSinImprimir || reversandoRegistro || registrandoSinImprimir || facturasActuales.every((f) => f.totalEntregables === 0)}
                   >
                     <FileDown className="w-5 h-5 mr-2" />
                     Imprimir/Guardar PDF
+                  </Button>
+                )}
+                {user?.rol === 'Admin' && !ticketsImpresos && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setMostrarConfirmacionSinImprimir(true)}
+                    size="default"
+                    className="col-span-3 w-full whitespace-normal border-amber-300 text-xs text-amber-800 hover:bg-amber-50 hover:text-amber-900 sm:text-sm"
+                    disabled={marcandoImpresion || cerrandoSinImprimir || reversandoRegistro || registrandoSinImprimir}
+                  >
+                    <ClipboardCheck className="mr-2 h-4 w-4 shrink-0" />
+                    Registrar sin imprimir (tickets ya entregados en contingencia)
                   </Button>
                 )}
               </div>
@@ -2297,6 +2348,34 @@ export function Registro() {
             <Button type="button" onClick={confirmarPdfGuardado} disabled={confirmandoPdf}>
               {confirmandoPdf && <LoaderCircle className="w-4 h-4 mr-2 animate-spin" />}
               Confirmar PDF guardado
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={mostrarConfirmacionSinImprimir}
+        onOpenChange={(open) => !registrandoSinImprimir && setMostrarConfirmacionSinImprimir(open)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Registrar sin imprimir</AlertDialogTitle>
+            <AlertDialogDescription>
+              Usa esta opción solo si los tickets de esta factura ya se entregaron en papel durante una contingencia.
+              La factura y el saldo del cliente quedan registrados como siempre y los tickets se marcan como
+              impresos, pero no se enviará nada a la impresora.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={registrandoSinImprimir}>Cancelar</AlertDialogCancel>
+            <Button
+              type="button"
+              className="bg-amber-600 hover:bg-amber-700"
+              onClick={registrarSinImprimir}
+              disabled={registrandoSinImprimir}
+            >
+              {registrandoSinImprimir && <LoaderCircle className="w-4 h-4 mr-2 animate-spin" />}
+              Confirmar registro sin imprimir
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

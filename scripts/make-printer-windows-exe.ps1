@@ -10,10 +10,24 @@ $SedFile = Join-Path $BuildDir "iexpress.sed"
 $BootstrapPs1 = Join-Path $BuildDir "Instalar.ps1"
 $BootstrapBat = Join-Path $BuildDir "Instalar.bat"
 
+if (-not (Test-Path (Join-Path $RootDir "printer-connector\contingencia-clave-publica.pem"))) {
+  throw "Falta printer-connector\contingencia-clave-publica.pem. Ejecuta: npm run contingencia:claves"
+}
+
+# Aplicativo de contingencia sin internet (se sirve desde el conector).
+Push-Location $RootDir
+try {
+  npm run build:contingencia
+  if ($LASTEXITCODE -ne 0) { throw "No se pudo compilar el aplicativo de contingencia" }
+} finally {
+  Pop-Location
+}
+
 Remove-Item -Path $BuildDir -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $StageDir, $OutputDir | Out-Null
 
 Copy-Item -Path (Join-Path $RootDir "printer-connector") -Destination (Join-Path $StageDir "printer-connector") -Recurse -Force
+Remove-Item -Path (Join-Path $StageDir "printer-connector\data") -Recurse -Force -ErrorAction SilentlyContinue
 Copy-Item -Path (Join-Path $RootDir "package.json") -Destination $StageDir -Force
 
 @"

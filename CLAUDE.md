@@ -35,6 +35,8 @@ All routes are nested under `<Layout />`:
 | `/configuracion/eventos-campanas` | `EventosCampanas` |
 | `/configuracion/parametrizaciones` | `Parametrizaciones` — SMTP/email settings |
 | `/configuracion/facturas` | `FacturasAdmin` — Admin-only invoice list; deletes invoices of active campaigns recalculating client saldo |
+| `/configuracion/contingencia` | `ContingenciaSubida` — Admin uploads offline contingency records |
+| `/configuracion/contingencia/bloqueo` | `ContingenciaBloqueo` — only registered for `edison.sosa@onewayec.com` |
 | `/registro` | `Registro` |
 | `/consentimiento/:token` | `Consentimiento` — public consent form sent by email |
 | `/reporteria` | `Reporteria` |
@@ -126,6 +128,37 @@ The UI button **Probar correo** calls `/api/probar-correo`. That route only exis
 
 - `npm run dev` starts Vite only, so `/api/probar-correo` returns HTTP 404.
 - `npx vercel dev` starts both the frontend and `/api` functions.
+
+## Invoice Deletion (Admin)
+
+See `docs/eliminacion-facturas.md` for the rules, the saldo recalculation, and the business decision that saldo never goes negative (Option 1, agreed with the client in Nov 2026) and how to switch to negative saldo if ever needed.
+
+## Offline Contingency Mode
+
+See `docs/contingencia.md` (operation, keys, deployment). Summary:
+
+- **Platform lock:**
+  - Only `edison.sosa@onewayec.com` (the supervisor) can lock or unlock it, at `/configuracion/contingencia/bloqueo`.
+  - While locked, DB triggers reject writes to invoices, saldos, campaigns, coupons, locales and payment methods.
+  - The web shows a red banner and wraps the affected routes in `ProtegidoPorContingencia`.
+- **Daily config:** a daily Ed25519-signed config is pushed to the local printer connector at login and every 15 min.
+- **Offline app:** the local app at `http://127.0.0.1:3010/contingencia` (source `src/contingencia/`, built with `npm run build:contingencia`) registers invoices offline into an HMAC-chained `.jsonl`.
+- **Import:** an Admin uploads those files at `/configuracion/contingencia`.
+  - Imported invoices get `origen='contingencia'`.
+  - Saldo = current saldo + surplus, never negative.
+- **Re-entering by hand:** in Registro, Admin has "Registrar sin imprimir" to re-enter an invoice whose tickets were already handed out.
+- Ticket math shared by Registro and the offline app lives in `src/lib/calculo-tickets.ts`. Keep it pure.
+- **SQL:**
+  - `supabase_contingencia.sql`.
+  - `supabase_contingencia_rollback.sql`.
+  - Sensitive RPCs are revoked from anon; call them only from `api/` with the service role.
+- **Serverless:** `api/contingencia-bloqueo.js`, `api/config-contingencia.js`, `api/importar-contingencia.js`, `api/_contingencia.js`.
+- **Server env vars (never `VITE_`):**
+  - `CONTINGENCIA_PRIVATE_KEY` (base64 PEM).
+  - `CONTINGENCIA_SECRET`.
+  - Optional `CONTINGENCIA_SUPERVISOR_EMAIL`.
+- **Keys:** generate them with `npm run contingencia:claves`. The public key `printer-connector/contingencia-clave-publica.pem` is committed and bundled into the installers.
+- **Rollback:** `docs/respaldo-pre-contingencia.md` (tag `respaldo-pre-contingencia-2026-12-08`).
 
 ## Consent Flow
 

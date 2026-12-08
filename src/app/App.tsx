@@ -22,6 +22,7 @@ import { Login } from '@/app/pages/Login';
 import { useAuth } from '@/app/components/AuthContext';
 import { ProtegidoPorContingencia } from '@/app/components/ContingenciaContext';
 import { ContingenciaBloqueo } from '@/app/pages/crud/ContingenciaBloqueo';
+import { ContingenciaSubida } from '@/app/pages/crud/ContingenciaSubida';
 import { esSupervisorContingencia } from '@/lib/api/contingencia';
 
 export default function App() {
@@ -68,6 +69,7 @@ export default function App() {
       <Route path="configuracion/facturas" element={<ProtegidoPorContingencia titulo="Facturas"><FacturasAdmin /></ProtegidoPorContingencia>} />
       <Route path="configuracion/impresora-pos" element={<ImpresoraPOS />} />
       <Route path="configuracion/impresora-pos/manual" element={<ManualImpresoraPOS />} />
+      <Route path="configuracion/contingencia" element={<ContingenciaSubida />} />
       {esSupervisorContingencia(user.email) && (
         <Route path="configuracion/contingencia/bloqueo" element={<ContingenciaBloqueo />} />
       )}
