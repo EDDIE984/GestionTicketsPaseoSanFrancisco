@@ -1,5 +1,7 @@
 import { useNavigate } from 'react-router';
-import { Users, Tag, Store, Ticket, Package, CreditCard, Calendar, SlidersHorizontal, Printer, Receipt } from 'lucide-react';
+import { Users, Tag, Store, Ticket, Package, CreditCard, Calendar, SlidersHorizontal, Printer, Receipt, CloudUpload, ShieldAlert } from 'lucide-react';
+import { useAuth } from '@/app/components/AuthContext';
+import { esSupervisorContingencia } from '@/lib/api/contingencia';
 
 interface ConfigCardProps {
   title: string;
@@ -32,6 +34,7 @@ function ConfigCard({ title, description, icon: Icon, path }: ConfigCardProps) {
 }
 
 export function ConfigDashboard() {
+  const { user } = useAuth();
   const configSections = [
     {
       title: 'Usuarios',
@@ -93,6 +96,20 @@ export function ConfigDashboard() {
       icon: Printer,
       path: '/configuracion/impresora-pos',
     },
+    {
+      title: 'Contingencia',
+      description: 'Sube los registros de las PC que trabajaron sin internet',
+      icon: CloudUpload,
+      path: '/configuracion/contingencia',
+    },
+    ...(esSupervisorContingencia(user?.email)
+      ? [{
+          title: 'Bloqueo por contingencia',
+          description: 'Activa o desactiva el bloqueo de la plataforma y genera el archivo de respaldo',
+          icon: ShieldAlert,
+          path: '/configuracion/contingencia/bloqueo',
+        }]
+      : []),
   ];
 
   return (

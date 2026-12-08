@@ -92,6 +92,21 @@ export async function enviarTicketsACola(tickets: PosTicket[], source = 'registr
   return data as Promise<{ accepted: boolean; jobId: string; totalTickets: number }>;
 }
 
+// Entrega la configuración sellada del día al conector (modo contingencia).
+// El conector verifica la firma; no requiere token de impresora.
+export async function guardarConfigContingenciaEnConector(config: unknown) {
+  const response = await fetch(`${printerUrl}/contingencia/config`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(config),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.message || 'La consola local rechazó la configuración de contingencia');
+  }
+  return data as { guardada: boolean; fecha: string; motivo?: string };
+}
+
 export async function cancelarColaImpresion() {
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 8000);

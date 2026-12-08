@@ -20,6 +20,9 @@ import { Reporteria } from '@/app/pages/Reporteria';
 import { Trafico } from '@/app/pages/Trafico';
 import { Login } from '@/app/pages/Login';
 import { useAuth } from '@/app/components/AuthContext';
+import { ProtegidoPorContingencia } from '@/app/components/ContingenciaContext';
+import { ContingenciaBloqueo } from '@/app/pages/crud/ContingenciaBloqueo';
+import { esSupervisorContingencia } from '@/lib/api/contingencia';
 
 export default function App() {
   const { user, loading, login, logout } = useAuth();
@@ -56,16 +59,19 @@ export default function App() {
       <Route path="configuracion" element={<ConfigDashboard />} />
       <Route path="configuracion/usuarios" element={<UsuariosCRUD />} />
       <Route path="configuracion/categorias" element={<CategoriasCRUD />} />
-      <Route path="configuracion/locales" element={<LocalesCRUD />} />
-      <Route path="configuracion/cupones" element={<CuponesCRUD />} />
+      <Route path="configuracion/locales" element={<ProtegidoPorContingencia titulo="Locales"><LocalesCRUD /></ProtegidoPorContingencia>} />
+      <Route path="configuracion/cupones" element={<ProtegidoPorContingencia titulo="Cupones"><CuponesCRUD /></ProtegidoPorContingencia>} />
       <Route path="configuracion/entregables" element={<EntregablesCRUD />} />
-      <Route path="configuracion/metodos-pago" element={<MetodosPagoCRUD />} />
-      <Route path="configuracion/eventos-campanas" element={<EventosCampanas />} />
+      <Route path="configuracion/metodos-pago" element={<ProtegidoPorContingencia titulo="Métodos de pago"><MetodosPagoCRUD /></ProtegidoPorContingencia>} />
+      <Route path="configuracion/eventos-campanas" element={<ProtegidoPorContingencia titulo="Eventos y campañas"><EventosCampanas /></ProtegidoPorContingencia>} />
       <Route path="configuracion/parametrizaciones" element={<Parametrizaciones />} />
-      <Route path="configuracion/facturas" element={<FacturasAdmin />} />
+      <Route path="configuracion/facturas" element={<ProtegidoPorContingencia titulo="Facturas"><FacturasAdmin /></ProtegidoPorContingencia>} />
       <Route path="configuracion/impresora-pos" element={<ImpresoraPOS />} />
       <Route path="configuracion/impresora-pos/manual" element={<ManualImpresoraPOS />} />
-      <Route path="registro" element={<Registro />} />
+      {esSupervisorContingencia(user.email) && (
+        <Route path="configuracion/contingencia/bloqueo" element={<ContingenciaBloqueo />} />
+      )}
+      <Route path="registro" element={<ProtegidoPorContingencia titulo="Registro"><Registro /></ProtegidoPorContingencia>} />
       <Route path="eventos" element={<Navigate to="/configuracion/eventos-campanas" replace />} />
       <Route path="reporteria" element={<Reporteria />} />
       <Route path="trafico" element={<Trafico />} />
@@ -76,7 +82,7 @@ export default function App() {
   const userRoutes = (
     <Route path="/" element={<Layout logout={logout} user={user} />}>
       <Route index element={<Navigate to="/registro" replace />} />
-      <Route path="registro" element={<Registro />} />
+      <Route path="registro" element={<ProtegidoPorContingencia titulo="Registro"><Registro /></ProtegidoPorContingencia>} />
       <Route path="*" element={<Navigate to="/registro" replace />} />
     </Route>
   );

@@ -3,6 +3,8 @@ import { useLocation, Link, Outlet } from 'react-router';
 import { Menu, Settings, ClipboardList, BarChart3, TrendingUp, Database, Printer } from 'lucide-react';
 import logo from '@/images/LogoPSFBlanco.svg';
 import { checkPosPrinter, type PosPrinterHealth } from '@/lib/api/pos-printer';
+import { BannerContingencia, ContingenciaProvider } from '@/app/components/ContingenciaContext';
+import { sincronizarConfigContingencia } from '@/lib/api/contingencia';
 
 type PrinterConnectionStatus = 'checking' | 'connected' | 'disconnected';
 
@@ -56,6 +58,31 @@ export function Layout({ user, logout }: { user: any; logout: () => void }) {
     };
   }, []);
 
+  // Modo contingencia: mientras hay internet, esta PC guarda en su conector
+  // de impresora la configuración sellada del día (al ingresar y cada 15 min).
+  useEffect(() => {
+    if (!user?.id) return;
+    let cancelado = false;
+
+    const sincronizar = async () => {
+      if (cancelado || !navigator.onLine) return;
+      try {
+        await sincronizarConfigContingencia(user.id);
+      } catch {
+        // Sin conector o sin internet: se reintenta en el próximo ciclo.
+      }
+    };
+
+    void sincronizar();
+    const intervalo = window.setInterval(sincronizar, 15 * 60 * 1000);
+    window.addEventListener('online', sincronizar);
+    return () => {
+      cancelado = true;
+      window.clearInterval(intervalo);
+      window.removeEventListener('online', sincronizar);
+    };
+  }, [user?.id]);
+
   // Menú según rol
   let menuItems = [];
   if (user?.rol === 'Admin') {
@@ -72,6 +99,7 @@ export function Layout({ user, logout }: { user: any; logout: () => void }) {
   }
 
   return (
+    <ContingenciaProvider>
     <div className="flex h-screen bg-gray-50">
       {/* Sidebar */}
       <aside
@@ -189,8 +217,10 @@ export function Layout({ user, logout }: { user: any; logout: () => void }) {
 
       {/* Main Content */}
       <main className="flex-1 overflow-auto">
+        <BannerContingencia />
         <Outlet />
       </main>
     </div>
+    </ContingenciaProvider>
   );
 }
