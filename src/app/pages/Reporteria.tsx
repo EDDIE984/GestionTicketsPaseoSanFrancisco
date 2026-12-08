@@ -14,7 +14,7 @@ import { Button } from '@/app/components/ui/button';
 import { Calendar as CalendarPicker } from '@/app/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/app/components/ui/popover';
 import { es } from 'date-fns/locale';
-import type { DateRange } from 'react-day-picker';
+import { Input } from '@/app/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/app/components/ui/tabs';
 import {
   Table,
@@ -273,6 +273,159 @@ function renderCategoriaLegend(
   );
 }
 
+// ---- Campo de fecha: se puede escribir (dd/mm/aaaa) o elegir en el calendario ----
+
+function keyToTextoFecha(key: string | null) {
+  return key ? `${key.slice(8, 10)}/${key.slice(5, 7)}/${key.slice(0, 4)}` : '';
+}
+
+function textoFechaToKey(texto: string) {
+  const match = texto.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!match) return null;
+  const [day, month, year] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const fecha = new Date(year, month - 1, day);
+  // Descarta fechas inexistentes como 31/02/2026.
+  if (fecha.getFullYear() !== year || fecha.getMonth() !== month - 1 || fecha.getDate() !== day) return null;
+  if (year < 2000 || year > 2100) return null;
+  return dateToKey(fecha);
+}
+
+// Inserta las barras automáticamente mientras se escribe: 16112026 -> 16/11/2026.
+function aplicarMascaraFecha(texto: string) {
+  const digitos = texto.replace(/\D/g, '').slice(0, 8);
+  if (digitos.length <= 2) return digitos;
+  if (digitos.length <= 4) return `${digitos.slice(0, 2)}/${digitos.slice(2)}`;
+  return `${digitos.slice(0, 2)}/${digitos.slice(2, 4)}/${digitos.slice(4)}`;
+}
+
+function CampoFecha({
+  id,
+  label,
+  valor,
+  onChange,
+  vigencia,
+  minimo,
+}: {
+  id: string;
+  label: string;
+  valor: string | null;
+  onChange: (key: string) => void;
+  vigencia: RangoFechas;
+  minimo?: string | null;
+}) {
+  const [texto, setTexto] = useState(keyToTextoFecha(valor));
+  const [error, setError] = useState(false);
+  const [abierto, setAbierto] = useState(false);
+
+  useEffect(() => {
+    setTexto(keyToTextoFecha(valor));
+    setError(false);
+  }, [valor]);
+
+  const confirmarTexto = () => {
+    if (texto === keyToTextoFecha(valor)) {
+      setError(false);
+      return;
+    }
+    const key = textoFechaToKey(texto);
+    if (!key) {
+      setError(true);
+      return;
+    }
+    setError(false);
+    onChange(key);
+  };
+
+  const seleccionarDia = (dia: Date | undefined) => {
+    if (!dia) return;
+    onChange(dateToKey(dia));
+    setAbierto(false);
+  };
+
+  const mesInicial = valor ? keyToDate(valor) : vigencia.desde ? keyToDate(vigencia.desde) : new Date();
+
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id} className="text-xs text-slate-500">
+        {label}
+      </Label>
+      <div className="relative">
+        <Input
+          id={id}
+          value={texto}
+          inputMode="numeric"
+          placeholder="dd/mm/aaaa"
+          aria-invalid={error}
+          autoComplete="off"
+          className="h-10 bg-white pr-11 tabular-nums"
+          onChange={(event) => {
+            setTexto(aplicarMascaraFecha(event.target.value));
+            setError(false);
+          }}
+          onBlur={confirmarTexto}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              confirmarTexto();
+            }
+          }}
+        />
+        <Popover open={abierto} onOpenChange={setAbierto}>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              aria-label={`Abrir calendario: ${label}`}
+              className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+            >
+              <Calendar className="h-4 w-4" />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent className="w-auto p-0" align="end">
+            <CalendarPicker
+              mode="single"
+              locale={es}
+              defaultMonth={mesInicial}
+              selected={valor ? keyToDate(valor) : undefined}
+              onSelect={seleccionarDia}
+              disabled={minimo ? { before: keyToDate(minimo) } : undefined}
+              modifiers={
+                vigencia.desde && vigencia.hasta
+                  ? { vigencia: { from: keyToDate(vigencia.desde), to: keyToDate(vigencia.hasta) } }
+                  : undefined
+              }
+              modifiersClassNames={{
+                vigencia: 'font-semibold text-teal-700 aria-selected:text-primary-foreground',
+              }}
+            />
+            <div className="flex items-center justify-between gap-3 border-t px-3 py-2">
+              {vigencia.desde && vigencia.hasta ? (
+                <span className="flex items-center gap-1.5 text-xs text-slate-500">
+                  <span className="h-2 w-2 rounded-full bg-teal-600" />
+                  Días de vigencia
+                </span>
+              ) : (
+                <span />
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 text-xs"
+                onClick={() => seleccionarDia(new Date())}
+              >
+                Hoy
+              </Button>
+            </div>
+          </PopoverContent>
+        </Popover>
+      </div>
+      {error && (
+        <p className="text-xs text-red-600">Fecha no válida. Usa el formato dd/mm/aaaa.</p>
+      )}
+    </div>
+  );
+}
+
 export function Reporteria() {
   const filtroHoy = getFiltroHoy();
   const [eventos, setEventos] = useState<ReporteriaEvento[]>([]);
@@ -284,7 +437,6 @@ export function Reporteria() {
   const [diaHasta, setDiaHasta] = useState(filtroHoy.day);
   const [modoFiltro, setModoFiltro] = useState<ModoFiltro>('mesDia');
   const [rangoFechas, setRangoFechas] = useState<RangoFechas>(RANGO_VACIO);
-  const [calendarioAbierto, setCalendarioAbierto] = useState(false);
   const [cargandoEventos, setCargandoEventos] = useState(true);
   const [cargandoFacturas, setCargandoFacturas] = useState(false);
 
@@ -342,31 +494,21 @@ export function Reporteria() {
     }
   };
 
-  // Cada vez que se abre el calendario, el primer clic fija "desde" y el segundo "hasta".
-  const [esperandoInicio, setEsperandoInicio] = useState(true);
-
-  const handleCalendarioOpenChange = (abierto: boolean) => {
-    setCalendarioAbierto(abierto);
-    if (abierto) setEsperandoInicio(true);
+  // Si "desde" queda después de "hasta" (o al revés), se ajusta la otra fecha.
+  const handleFechaDesdeChange = (key: string) => {
+    setRangoFechas((prev) => ({ desde: key, hasta: prev.hasta && prev.hasta < key ? key : prev.hasta ?? key }));
   };
 
-  const handleRangoCalendario = (range: DateRange | undefined, diaSeleccionado: Date) => {
-    if (esperandoInicio) {
-      const key = dateToKey(diaSeleccionado);
-      setRangoFechas({ desde: key, hasta: key });
-      setEsperandoInicio(false);
-      return;
-    }
-    if (!range?.from) {
-      // Segundo clic sobre el mismo día: rango de un solo día.
-      const key = dateToKey(diaSeleccionado);
-      setRangoFechas({ desde: key, hasta: key });
-    } else {
-      const desde = dateToKey(range.from);
-      setRangoFechas({ desde, hasta: range.to ? dateToKey(range.to) : desde });
-    }
-    setCalendarioAbierto(false);
+  const handleFechaHastaChange = (key: string) => {
+    setRangoFechas((prev) => ({ desde: prev.desde && prev.desde > key ? key : prev.desde ?? key, hasta: key }));
   };
+
+  const rangoFueraDeVigencia =
+    !!rangoFechas.desde &&
+    !!rangoFechas.hasta &&
+    !!vigencia.desde &&
+    !!vigencia.hasta &&
+    (rangoFechas.desde < vigencia.desde || rangoFechas.hasta > vigencia.hasta);
 
   const hoyKey = getHoyKeyEcuador();
   const hoyDentroDeVigencia =
@@ -374,7 +516,7 @@ export function Reporteria() {
 
   const resumenFiltroRango = useMemo(() => {
     if (!rangoFechas.desde || !rangoFechas.hasta) {
-      return 'Selecciona una fecha de inicio y una fecha de fin en el calendario.';
+      return 'Escribe o selecciona una fecha de inicio y una fecha de fin.';
     }
     const dias = contarDias(rangoFechas.desde, rangoFechas.hasta);
     if (rangoFechas.desde === rangoFechas.hasta) {
@@ -799,50 +941,30 @@ export function Reporteria() {
                 <p className="text-xs text-slate-500">Selecciona una campaña para habilitar el rango.</p>
               )}
 
-              <div className="space-y-1.5">
-                <Label className="text-xs text-slate-500">Desde – Hasta</Label>
-                <Popover open={calendarioAbierto} onOpenChange={handleCalendarioOpenChange}>
-                  <PopoverTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={!vigencia.desde || !vigencia.hasta}
-                      className="h-auto w-full justify-start gap-2 px-3 py-2 text-left font-normal"
-                    >
-                      <Calendar className="h-4 w-4 shrink-0 text-slate-500" />
-                      {rangoFechas.desde && rangoFechas.hasta ? (
-                        <span className="text-sm text-slate-900">
-                          {formatFechaKey(rangoFechas.desde, FORMATO_CORTO)} – {formatFechaKey(rangoFechas.hasta, FORMATO_CORTO)}
-                        </span>
-                      ) : (
-                        <span className="text-sm text-slate-500">Seleccionar rango</span>
-                      )}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0" align="start">
-                    {vigencia.desde && vigencia.hasta && (
-                      <CalendarPicker
-                        mode="range"
-                        locale={es}
-                        numberOfMonths={2}
-                        defaultMonth={rangoFechas.desde ? keyToDate(rangoFechas.desde) : keyToDate(vigencia.desde)}
-                        fromDate={keyToDate(vigencia.desde)}
-                        toDate={keyToDate(vigencia.hasta)}
-                        selected={{
-                          from: rangoFechas.desde ? keyToDate(rangoFechas.desde) : undefined,
-                          to: rangoFechas.hasta ? keyToDate(rangoFechas.hasta) : undefined,
-                        }}
-                        onSelect={handleRangoCalendario}
-                      />
-                    )}
-                    {vigencia.desde && vigencia.hasta && (
-                      <p className="border-t px-3 py-2 text-xs text-slate-500">
-                        {esperandoInicio ? 'Haz clic en la fecha de inicio.' : 'Ahora haz clic en la fecha de fin.'}
-                      </p>
-                    )}
-                  </PopoverContent>
-                </Popover>
+              <div className="space-y-3">
+                <CampoFecha
+                  id="fecha-desde"
+                  label="Fecha desde"
+                  valor={rangoFechas.desde}
+                  onChange={handleFechaDesdeChange}
+                  vigencia={vigencia}
+                />
+                <CampoFecha
+                  id="fecha-hasta"
+                  label="Fecha hasta"
+                  valor={rangoFechas.hasta}
+                  onChange={handleFechaHastaChange}
+                  vigencia={vigencia}
+                  minimo={rangoFechas.desde}
+                />
               </div>
+
+              {rangoFueraDeVigencia && (
+                <p className="flex items-start gap-1.5 text-xs leading-5 text-slate-500">
+                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  El rango incluye días fuera de la vigencia de la campaña.
+                </p>
+              )}
 
               <div className="flex flex-wrap gap-2">
                 <Button
