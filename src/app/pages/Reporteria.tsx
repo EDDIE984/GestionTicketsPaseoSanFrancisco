@@ -11,6 +11,10 @@ import {
   SelectValue,
 } from '@/app/components/ui/select';
 import { Button } from '@/app/components/ui/button';
+import { Calendar as CalendarPicker } from '@/app/components/ui/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from '@/app/components/ui/popover';
+import { es } from 'date-fns/locale';
+import type { DateRange } from 'react-day-picker';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/app/components/ui/tabs';
 import {
   Table,
@@ -35,6 +39,8 @@ import {
 } from 'recharts';
 import {
   Calendar,
+  CalendarDays,
+  CalendarRange,
   CheckCircle2,
   Download,
   DollarSign,
@@ -160,6 +166,54 @@ function getDatePartsEnEcuador(dateValue: string | null | undefined) {
   };
 }
 
+// ---- Búsqueda por rango de fechas (corte continuo dentro de la vigencia) ----
+
+type ModoFiltro = 'mesDia' | 'rango';
+type RangoFechas = { desde: string | null; hasta: string | null };
+
+const RANGO_VACIO: RangoFechas = { desde: null, hasta: null };
+
+// Clave "YYYY-MM-DD" comparable como string; month viene en base 0.
+function toFechaKey(parts: { year: number; month: number; day: number } | null) {
+  if (!parts) return null;
+  return `${parts.year}-${String(parts.month + 1).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}`;
+}
+
+// Date local (medianoche) para el Calendar, evitando desfases de zona horaria.
+function keyToDate(key: string) {
+  const [year, month, day] = key.split('-').map(Number);
+  return new Date(year, month - 1, day);
+}
+
+function dateToKey(date: Date) {
+  return toFechaKey({ year: date.getFullYear(), month: date.getMonth(), day: date.getDate() }) as string;
+}
+
+function getHoyKeyEcuador() {
+  return toFechaKey(getDatePartsEnEcuador(new Date().toISOString()));
+}
+
+function getVigenciaKeys(evento: ReporteriaEvento | undefined): RangoFechas {
+  if (!evento) return RANGO_VACIO;
+  return {
+    desde: toFechaKey(getDatePartsEnEcuador(evento.fecha_inicio)),
+    hasta: toFechaKey(getDatePartsEnEcuador(evento.fecha_fin)),
+  };
+}
+
+function formatFechaKey(key: string | null, opciones: Intl.DateTimeFormatOptions) {
+  if (!key) return '';
+  return keyToDate(key).toLocaleDateString('es-EC', opciones);
+}
+
+const FORMATO_CORTO: Intl.DateTimeFormatOptions = { day: '2-digit', month: 'short', year: 'numeric' };
+const FORMATO_LARGO: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' };
+
+function contarDias(desde: string, hasta: string) {
+  const ms = keyToDate(hasta).getTime() - keyToDate(desde).getTime();
+  return Math.round(ms / 86_400_000) + 1;
+}
+
 function formatDate(dateValue: string | null | undefined) {
   if (!dateValue) return '';
   const date = new Date(dateValue);
@@ -228,6 +282,9 @@ export function Reporteria() {
   const [mesesSeleccionados, setMesesSeleccionados] = useState<number[]>([filtroHoy.month]);
   const [diaDesde, setDiaDesde] = useState(filtroHoy.day);
   const [diaHasta, setDiaHasta] = useState(filtroHoy.day);
+  const [modoFiltro, setModoFiltro] = useState<ModoFiltro>('mesDia');
+  const [rangoFechas, setRangoFechas] = useState<RangoFechas>(RANGO_VACIO);
+  const [calendarioAbierto, setCalendarioAbierto] = useState(false);
   const [cargandoEventos, setCargandoEventos] = useState(true);
   const [cargandoFacturas, setCargandoFacturas] = useState(false);
 
@@ -270,7 +327,61 @@ export function Reporteria() {
     setMesesSeleccionados([hoy.month]);
     setDiaDesde(hoy.day);
     setDiaHasta(hoy.day);
+    setRangoFechas(getVigenciaKeys(eventos.find((evento) => evento.id === eventoId)));
   };
+
+  const vigencia = useMemo(
+    () => getVigenciaKeys(eventos.find((evento) => evento.id === campaniaSeleccionada)),
+    [eventos, campaniaSeleccionada],
+  );
+
+  const handleModoFiltroChange = (modo: ModoFiltro) => {
+    setModoFiltro(modo);
+    if (modo === 'rango' && (!rangoFechas.desde || !rangoFechas.hasta)) {
+      setRangoFechas(vigencia);
+    }
+  };
+
+  // Cada vez que se abre el calendario, el primer clic fija "desde" y el segundo "hasta".
+  const [esperandoInicio, setEsperandoInicio] = useState(true);
+
+  const handleCalendarioOpenChange = (abierto: boolean) => {
+    setCalendarioAbierto(abierto);
+    if (abierto) setEsperandoInicio(true);
+  };
+
+  const handleRangoCalendario = (range: DateRange | undefined, diaSeleccionado: Date) => {
+    if (esperandoInicio) {
+      const key = dateToKey(diaSeleccionado);
+      setRangoFechas({ desde: key, hasta: key });
+      setEsperandoInicio(false);
+      return;
+    }
+    if (!range?.from) {
+      // Segundo clic sobre el mismo día: rango de un solo día.
+      const key = dateToKey(diaSeleccionado);
+      setRangoFechas({ desde: key, hasta: key });
+    } else {
+      const desde = dateToKey(range.from);
+      setRangoFechas({ desde, hasta: range.to ? dateToKey(range.to) : desde });
+    }
+    setCalendarioAbierto(false);
+  };
+
+  const hoyKey = getHoyKeyEcuador();
+  const hoyDentroDeVigencia =
+    !!hoyKey && !!vigencia.desde && !!vigencia.hasta && hoyKey >= vigencia.desde && hoyKey <= vigencia.hasta;
+
+  const resumenFiltroRango = useMemo(() => {
+    if (!rangoFechas.desde || !rangoFechas.hasta) {
+      return 'Selecciona una fecha de inicio y una fecha de fin en el calendario.';
+    }
+    const dias = contarDias(rangoFechas.desde, rangoFechas.hasta);
+    if (rangoFechas.desde === rangoFechas.hasta) {
+      return `Se incluyen únicamente las facturas registradas el ${formatFechaKey(rangoFechas.desde, FORMATO_LARGO)}.`;
+    }
+    return `Se incluyen las facturas registradas desde el ${formatFechaKey(rangoFechas.desde, FORMATO_LARGO)} hasta el ${formatFechaKey(rangoFechas.hasta, FORMATO_LARGO)} (${formatMiles(dias)} días, rango continuo).`;
+  }, [rangoFechas]);
 
   const handleDiaDesdeChange = (value: string) => {
     setDiaDesde(value);
@@ -308,6 +419,15 @@ export function Reporteria() {
   }, [mesesSeleccionados, diaDesde, diaHasta]);
 
   const facturasFiltradas = useMemo(() => {
+    if (modoFiltro === 'rango') {
+      if (!rangoFechas.desde || !rangoFechas.hasta) return [];
+      const { desde: desdeKey, hasta: hastaKey } = rangoFechas;
+      return facturas.filter((factura) => {
+        const key = toFechaKey(getDatePartsEnEcuador(factura.fecha_registro));
+        return !!key && key >= desdeKey && key <= hastaKey;
+      });
+    }
+
     const desde = diaDesde === 'todos' ? null : Number(diaDesde);
     const hasta = diaHasta === 'todos' ? null : Number(diaHasta);
 
@@ -321,7 +441,7 @@ export function Reporteria() {
       if (hasta !== null && day > hasta) return false;
       return true;
     });
-  }, [facturas, anioSeleccionado, mesesSeleccionados, diaDesde, diaHasta]);
+  }, [facturas, anioSeleccionado, mesesSeleccionados, diaDesde, diaHasta, modoFiltro, rangoFechas]);
 
   const kpis = useMemo(() => {
     const totalFacturas = facturasFiltradas.length;
@@ -380,6 +500,31 @@ export function Reporteria() {
     });
   }, [facturasFiltradas, diaDesde, diaHasta]);
 
+  // En modo rango el eje X es la fecha calendario real (16/11, 17/11 … 16/12),
+  // para no sumar en la misma barra el día 20 de meses distintos.
+  const datosCanjesFechas = useMemo(() => {
+    if (modoFiltro !== 'rango' || !rangoFechas.desde || !rangoFechas.hasta) return [];
+
+    const totalesPorFecha = facturasFiltradas.reduce((acc, factura) => {
+      const key = toFechaKey(getDatePartsEnEcuador(factura.fecha_registro));
+      if (key) acc[key] = (acc[key] ?? 0) + parseNumber(factura.total_entregables);
+      return acc;
+    }, {} as Record<string, number>);
+
+    const datos: Array<{ dia: string; total: number }> = [];
+    const cursor = keyToDate(rangoFechas.desde);
+    const fin = keyToDate(rangoFechas.hasta);
+    while (cursor <= fin) {
+      const key = dateToKey(cursor);
+      datos.push({
+        dia: `${String(cursor.getDate()).padStart(2, '0')}/${String(cursor.getMonth() + 1).padStart(2, '0')}`,
+        total: totalesPorFecha[key] ?? 0,
+      });
+      cursor.setDate(cursor.getDate() + 1);
+    }
+    return datos;
+  }, [facturasFiltradas, modoFiltro, rangoFechas]);
+
   const rowsExcel = useMemo(() => {
     return facturasFiltradas.map((factura) => {
       const consentimiento = getConsentimiento(factura);
@@ -437,7 +582,11 @@ export function Reporteria() {
 
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Detalle facturas');
-    XLSX.writeFile(workbook, `reporteria-${new Date().toISOString().slice(0, 10)}.xlsx`);
+    const nombreArchivo =
+      modoFiltro === 'rango' && rangoFechas.desde && rangoFechas.hasta
+        ? `reporteria-${rangoFechas.desde}_a_${rangoFechas.hasta}.xlsx`
+        : `reporteria-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    XLSX.writeFile(workbook, nombreArchivo);
     toast.success('Excel generado correctamente');
   };
 
@@ -487,6 +636,53 @@ export function Reporteria() {
             </CardContent>
           </Card>
 
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <Calendar className="h-4 w-4" />
+                Tipo de consulta
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div
+                role="radiogroup"
+                aria-label="Tipo de consulta"
+                className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1"
+              >
+                {([
+                  { valor: 'mesDia', etiqueta: 'Mes y día', icono: CalendarDays },
+                  { valor: 'rango', etiqueta: 'Rango de fechas', icono: CalendarRange },
+                ] as const).map(({ valor, etiqueta, icono: Icono }) => {
+                  const activo = modoFiltro === valor;
+                  return (
+                    <button
+                      key={valor}
+                      type="button"
+                      role="radio"
+                      aria-checked={activo}
+                      onClick={() => handleModoFiltroChange(valor)}
+                      className={`flex items-center justify-center gap-1.5 rounded-md px-2 py-2 text-xs font-medium transition-all ${
+                        activo
+                          ? 'bg-white text-slate-950 shadow-sm ring-1 ring-slate-200'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      <Icono className="h-3.5 w-3.5 shrink-0" />
+                      {etiqueta}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-xs leading-5 text-slate-500">
+                {modoFiltro === 'mesDia'
+                  ? 'Filtra por meses y días dentro de cada mes.'
+                  : 'Corte continuo entre dos fechas dentro de la vigencia de la campaña.'}
+              </p>
+            </CardContent>
+          </Card>
+
+          {modoFiltro === 'mesDia' ? (
+          <>
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="flex items-center gap-2 text-sm">
@@ -579,6 +775,119 @@ export function Reporteria() {
           >
             Limpiar filtros
           </Button>
+          </>
+          ) : (
+          <>
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <CalendarRange className="h-4 w-4" />
+                Rango de fechas
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {vigencia.desde && vigencia.hasta ? (
+                <div className="flex items-center gap-2 rounded-md border border-teal-100 bg-teal-50 px-3 py-2 text-xs text-teal-900">
+                  <TrendingUp className="h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    Vigencia: <span className="font-medium">{formatFechaKey(vigencia.desde, FORMATO_CORTO)}</span>
+                    {' – '}
+                    <span className="font-medium">{formatFechaKey(vigencia.hasta, FORMATO_CORTO)}</span>
+                  </span>
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500">Selecciona una campaña para habilitar el rango.</p>
+              )}
+
+              <div className="space-y-1.5">
+                <Label className="text-xs text-slate-500">Desde – Hasta</Label>
+                <Popover open={calendarioAbierto} onOpenChange={handleCalendarioOpenChange}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={!vigencia.desde || !vigencia.hasta}
+                      className="h-auto w-full justify-start gap-2 px-3 py-2 text-left font-normal"
+                    >
+                      <Calendar className="h-4 w-4 shrink-0 text-slate-500" />
+                      {rangoFechas.desde && rangoFechas.hasta ? (
+                        <span className="text-sm text-slate-900">
+                          {formatFechaKey(rangoFechas.desde, FORMATO_CORTO)} – {formatFechaKey(rangoFechas.hasta, FORMATO_CORTO)}
+                        </span>
+                      ) : (
+                        <span className="text-sm text-slate-500">Seleccionar rango</span>
+                      )}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    {vigencia.desde && vigencia.hasta && (
+                      <CalendarPicker
+                        mode="range"
+                        locale={es}
+                        numberOfMonths={2}
+                        defaultMonth={rangoFechas.desde ? keyToDate(rangoFechas.desde) : keyToDate(vigencia.desde)}
+                        fromDate={keyToDate(vigencia.desde)}
+                        toDate={keyToDate(vigencia.hasta)}
+                        selected={{
+                          from: rangoFechas.desde ? keyToDate(rangoFechas.desde) : undefined,
+                          to: rangoFechas.hasta ? keyToDate(rangoFechas.hasta) : undefined,
+                        }}
+                        onSelect={handleRangoCalendario}
+                      />
+                    )}
+                    {vigencia.desde && vigencia.hasta && (
+                      <p className="border-t px-3 py-2 text-xs text-slate-500">
+                        {esperandoInicio ? 'Haz clic en la fecha de inicio.' : 'Ahora haz clic en la fecha de fin.'}
+                      </p>
+                    )}
+                  </PopoverContent>
+                </Popover>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="text-xs"
+                  disabled={!vigencia.desde || !vigencia.hasta}
+                  onClick={() => setRangoFechas(vigencia)}
+                >
+                  Toda la vigencia
+                </Button>
+                {hoyDentroDeVigencia && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="text-xs"
+                    onClick={() => setRangoFechas({ desde: vigencia.desde, hasta: hoyKey })}
+                  >
+                    Hasta hoy
+                  </Button>
+                )}
+              </div>
+
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950" role="status">
+                <div className="mb-1 flex items-center gap-1.5 font-semibold">
+                  <Info className="h-3.5 w-3.5" /> Así se aplicará el filtro
+                </div>
+                <p>{resumenFiltroRango}</p>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            disabled={!vigencia.desde || !vigencia.hasta}
+            onClick={() => setRangoFechas(vigencia)}
+          >
+            Restablecer a vigencia
+          </Button>
+          </>
+          )}
         </div>
 
         <div className="col-span-12 space-y-6 lg:col-span-9">
@@ -738,12 +1047,12 @@ export function Reporteria() {
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <Calendar className="h-5 w-5" />
-                    Canje por día de ingreso
+                    {modoFiltro === 'rango' ? 'Canje por fecha de ingreso' : 'Canje por día de ingreso'}
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <ResponsiveContainer width="100%" height={350}>
-                    <BarChart data={datosCanjesDias}>
+                    <BarChart data={modoFiltro === 'rango' ? datosCanjesFechas : datosCanjesDias}>
                       <CartesianGrid strokeDasharray="3 3" />
                       <XAxis dataKey="dia" tick={{ fontSize: 11 }} />
                       <YAxis tickFormatter={(value) => formatMiles(value)} />
