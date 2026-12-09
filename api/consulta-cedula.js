@@ -1,3 +1,5 @@
+const SERVER_TIMEOUT_MS = 15000;
+
 export default async function handler(request, response) {
   if (request.method !== 'GET') {
     response.setHeader('Allow', 'GET');
@@ -25,13 +27,18 @@ export default async function handler(request, response) {
     url.searchParams.set('Cedula', cedula);
     url.searchParams.set('Apikey', consultaCedulaApiKey);
 
-    const apiResponse = await fetch(url.toString());
+    // Tope del lado servidor: el navegador espera como máximo 15 s (configurable),
+    // así la función no queda colgada si el proveedor no responde.
+    const apiResponse = await fetch(url.toString(), { signal: AbortSignal.timeout(SERVER_TIMEOUT_MS) });
     const text = await apiResponse.text();
     const contentType = apiResponse.headers.get('content-type') ?? 'application/json';
 
     response.setHeader('Content-Type', contentType);
     return response.status(apiResponse.status).send(text);
-  } catch {
+  } catch (error) {
+    if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
+      return response.status(504).json({ message: 'La consulta de cedula excedio el tiempo de espera' });
+    }
     return response.status(502).json({ message: 'No se pudo consultar la cedula' });
   }
 }

@@ -40,8 +40,8 @@ import { Badge } from '@/app/components/ui/badge';
 import { toast } from 'sonner';
 import { CheckCircle2, X, Printer, PlusCircle, FileStack, LoaderCircle, RotateCcw, FileDown, ClipboardCheck } from 'lucide-react';
 import { useAuth } from '@/app/components/AuthContext';
-// TODO: Servicio de consulta de cédula caído (dic 2026). Descomentar para reactivar.
-// import { consultarCedula } from '@/lib/api/cedula';
+import { CONSULTA_CEDULA_CANCELADA, CONSULTA_CEDULA_TIMEOUT, consultarCedula } from '@/lib/api/cedula';
+import { CONFIGURACION_SISTEMA_DEFAULT, fetchConfiguracionSistema } from '@/lib/api/configuracion-sistema';
 import { enviarConsentimientoCliente } from '@/lib/api/consentimientos';
 import { fetchClienteByCedula, upsertCliente } from '@/lib/api/clientes';
 import {
@@ -199,12 +199,17 @@ export function Registro() {
     const cargarDatos = async () => {
       setCargandoDatos(true);
 
-      const [eventosResult, localesResult, metodosPagoResult, facturasResult] = await Promise.allSettled([
+      const [eventosResult, localesResult, metodosPagoResult, facturasResult, configResult] = await Promise.allSettled([
         fetchEventosActivos(),
         fetchLocales(),
         fetchMetodosPago(),
         fetchFacturasDelDia(),
+        fetchConfiguracionSistema(),
       ]);
+
+      if (configResult.status === 'fulfilled') {
+        setConfigCedula(configResult.value);
+      }
 
       if (eventosResult.status === 'fulfilled') {
         setEventosActivos(eventosResult.value);
@@ -232,6 +237,38 @@ export function Registro() {
     cargarDatos();
   }, []);
 
+  // Si el usuario sale de Registro, se cancela cualquier consulta de cédula en curso.
+  useEffect(() => () => {
+    const controller = consultaCedulaAbortRef.current;
+    consultaCedulaAbortRef.current = null;
+    controller?.abort();
+  }, []);
+
+  // Cuenta regresiva visible mientras se espera al webservice de cédulas.
+  useEffect(() => {
+    if (!consultandoWebservice) return;
+    setSegundosRestantesCedula(configCedula.consulta_cedula_timeout_segundos);
+    const intervalo = window.setInterval(() => {
+      setSegundosRestantesCedula((s) => Math.max(0, s - 1));
+    }, 1000);
+    return () => window.clearInterval(intervalo);
+  }, [consultandoWebservice, configCedula.consulta_cedula_timeout_segundos]);
+
+  // Botón "Ingresar manualmente": libera la pantalla al instante y avisa al usuario.
+  const ingresarCedulaManualmente = () => {
+    consultaCedulaAbortRef.current?.abort();
+  };
+
+  // Descarta en silencio una consulta en curso (cambio de cédula).
+  const descartarConsultaCedula = () => {
+    const controller = consultaCedulaAbortRef.current;
+    if (!controller) return;
+    consultaCedulaAbortRef.current = null;
+    controller.abort();
+    setConsultandoWebservice(false);
+    setConsultandoCedula(false);
+  };
+
   // Estado del cliente (persistente mientras se agregan facturas)
   const [cedula, setCedula] = useState('');
   const [nombre, setNombre] = useState('');
@@ -242,6 +279,11 @@ export function Registro() {
   const [genero, setGenero] = useState('');
   const [consultandoCedula, setConsultandoCedula] = useState(false);
   const [ultimaCedulaConsultada, setUltimaCedulaConsultada] = useState('');
+  // Consulta de cédula por webservice (se activa/desactiva en Configuración → Consulta de cédula)
+  const [configCedula, setConfigCedula] = useState(CONFIGURACION_SISTEMA_DEFAULT);
+  const [consultandoWebservice, setConsultandoWebservice] = useState(false);
+  const [segundosRestantesCedula, setSegundosRestantesCedula] = useState(0);
+  const consultaCedulaAbortRef = useRef<AbortController | null>(null);
   const [guardandoFacturas, setGuardandoFacturas] = useState(false);
   const [validandoFactura, setValidandoFactura] = useState(false);
   const [marcandoImpresion, setMarcandoImpresion] = useState(false);
@@ -374,7 +416,9 @@ export function Registro() {
   const mensajeProceso = guardandoFacturas
     ? 'Registrando facturas...'
     : consultandoCedula
-      ? 'Consultando cédula...'
+      ? consultandoWebservice
+        ? `Consultando datos de la cédula... (${segundosRestantesCedula}s)`
+        : 'Consultando cédula...'
       : validandoFactura
         ? 'Validando factura...'
         : marcandoImpresion
@@ -646,6 +690,11 @@ export function Registro() {
     );
     const esOtraCedula = nuevaCedula.trim() !== cedula.trim();
 
+    if (esOtraCedula) {
+      // Una respuesta tardía de la cédula anterior no debe llenar los datos de la nueva.
+      descartarConsultaCedula();
+    }
+
     if (esOtraCedula && hayDatosDelClienteAnterior) {
       limpiarCliente();
     }
@@ -704,38 +753,69 @@ export function Registro() {
     try {
       const clienteExiste = await cargarClienteGuardado(cedulaLimpia);
       if (clienteExiste) return;
-
-      // TODO: Servicio de consulta de cédula caído (dic 2026). Descomentar para reactivar
-      // y eliminar el aviso temporal de abajo.
-      // const datos = await consultarCedula(cedulaLimpia);
-      // if (!datos?.cedula && !datos?.nombre) {
-      //   toast.error('No se encontró información para la cédula ingresada');
-      //   return;
-      // }
-      //
-      // const { nombres, apellidos } = separarNombreCompleto(datos.nombre);
-      // const direccionApi = construirDireccion(
-      //   datos.lugarDomicilio,
-      //   datos.calleDomicilio,
-      //   datos.numeracionDomicilio
-      // );
-      // const generoApi = normalizarGenero(datos.genero);
-      //
-      // setCedula(datos.cedula ?? cedulaLimpia);
-      // setNombre(nombres);
-      // setApellido(apellidos);
-      // if (direccionApi) setDireccion(direccionApi);
-      // if (generoApi) setGenero(generoApi);
-      // setUltimaCedulaConsultada(cedulaLimpia);
-      // toast.success('Datos de cédula cargados');
-
-      // Aviso temporal mientras el servicio de cédula está desactivado.
-      setUltimaCedulaConsultada(cedulaLimpia);
-      toast.info('Cliente nuevo: ingresa los datos manualmente');
     } catch {
-      toast.error('No se pudo consultar la cédula');
-    } finally {
       setConsultandoCedula(false);
+      toast.error('No se pudo consultar la cédula');
+      return;
+    }
+
+    // Consulta al webservice desactivada por el administrador: ingreso manual.
+    if (!configCedula.consulta_cedula_activa) {
+      setUltimaCedulaConsultada(cedulaLimpia);
+      setConsultandoCedula(false);
+      toast.info('Cliente nuevo: ingresa los datos manualmente');
+      return;
+    }
+
+    const controller = new AbortController();
+    consultaCedulaAbortRef.current = controller;
+    setConsultandoWebservice(true);
+    try {
+      const datos = await consultarCedula(cedulaLimpia, {
+        timeoutMs: configCedula.consulta_cedula_timeout_segundos * 1000,
+        signal: controller.signal,
+      });
+      setUltimaCedulaConsultada(cedulaLimpia);
+      if (!datos?.cedula && !datos?.nombre) {
+        toast.info('No se encontró información para la cédula. Ingresa los datos manualmente');
+        return;
+      }
+
+      const { nombres, apellidos } = separarNombreCompleto(datos.nombre);
+      const direccionApi = construirDireccion(
+        datos.lugarDomicilio,
+        datos.calleDomicilio,
+        datos.numeracionDomicilio
+      );
+      const generoApi = normalizarGenero(datos.genero);
+
+      setCedula(datos.cedula ?? cedulaLimpia);
+      setNombre(nombres);
+      setApellido(apellidos);
+      if (direccionApi) setDireccion(direccionApi);
+      if (generoApi) setGenero(generoApi);
+      toast.success('Datos de cédula cargados');
+    } catch (error) {
+      const mensaje = error instanceof Error ? error.message : '';
+      // Cancelada por cambio de cédula o salida de la pantalla: no tocar el estado.
+      if (mensaje === CONSULTA_CEDULA_CANCELADA && consultaCedulaAbortRef.current !== controller) return;
+
+      setUltimaCedulaConsultada(cedulaLimpia);
+      if (mensaje === CONSULTA_CEDULA_TIMEOUT) {
+        toast.warning('La consulta de cédula está tardando demasiado. Ingresa los datos manualmente', {
+          duration: 6000,
+        });
+      } else if (mensaje === CONSULTA_CEDULA_CANCELADA) {
+        toast.info('Ingresa los datos del cliente manualmente');
+      } else {
+        toast.error('No se pudo consultar la cédula. Ingresa los datos manualmente');
+      }
+    } finally {
+      if (consultaCedulaAbortRef.current === controller) {
+        consultaCedulaAbortRef.current = null;
+        setConsultandoWebservice(false);
+        setConsultandoCedula(false);
+      }
     }
   };
 
@@ -1456,6 +1536,11 @@ export function Registro() {
           >
             <LoaderCircle className="h-6 w-6 animate-spin text-blue-600" />
             <span className="text-sm font-medium text-slate-800">{mensajeProceso}</span>
+            {consultandoWebservice && (
+              <Button type="button" size="sm" variant="outline" onClick={ingresarCedulaManualmente}>
+                Ingresar manualmente
+              </Button>
+            )}
           </div>
         </div>
       )}

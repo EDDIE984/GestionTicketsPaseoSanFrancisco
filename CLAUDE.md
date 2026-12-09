@@ -34,6 +34,7 @@ All routes are nested under `<Layout />`:
 | `/configuracion/metodos-pago` | `MetodosPagoCRUD` |
 | `/configuracion/eventos-campanas` | `EventosCampanas` |
 | `/configuracion/parametrizaciones` | `Parametrizaciones` — SMTP/email settings |
+| `/configuracion/consulta-cedula` | `ConsultaCedulaConfig` — Admin turns the cedula webservice lookup on/off and sets its max wait |
 | `/configuracion/facturas` | `FacturasAdmin` — Admin-only invoice list; deletes invoices of active campaigns recalculating client saldo |
 | `/configuracion/contingencia` | `ContingenciaSubida` — Admin uploads offline contingency records |
 | `/configuracion/contingencia/bloqueo` | `ContingenciaBloqueo` — only registered for `edison.sosa@onewayec.com` |
@@ -83,6 +84,7 @@ Database SQL files:
 - `supabase_schema.sql` — full schema.
 - `supabase_parametrizaciones_correo.sql` — incremental table for SMTP/email settings.
 - `supabase_formularios_consentimiento.sql` — incremental table for consent links and acceptance.
+- `supabase_configuracion_sistema.sql` — single-row `configuracion_sistema` (cedula webservice on/off, timeout 2–15 s; off by default).
 - `supabase_eliminar_factura_admin.sql` — RPC `eliminar_factura_admin` (Admin only, active campaigns only; `p_simular` returns the saldo recalculation preview without writing).
 
 ## Email Configuration And Testing
@@ -186,4 +188,8 @@ Serverless functions involved:
 - `api/probar-correo.js` — SMTP test.
 - `api/enviar-consentimiento.js` — sends consent email after invoice registration.
 - `api/consentimiento.js` — reads/saves consent form by token.
-- `api/consulta-cedula.js` — proxy for cedula lookup to avoid browser CORS.
+- `api/consulta-cedula.js` — proxy for cedula lookup to avoid browser CORS. Aborts the provider call after 15 s (504).
+
+## Cedula Webservice Lookup
+
+In `Registro`, when a cedula is not in `clientes`, the app calls the cedula webservice only if `configuracion_sistema.consulta_cedula_activa` is true (managed at `/configuracion/consulta-cedula`). The browser waits at most `consulta_cedula_timeout_segundos`; the overlay shows a countdown and an "Ingresar manualmente" button, and on timeout the user is told to enter data manually. If the table is missing or unreadable, the lookup stays off.

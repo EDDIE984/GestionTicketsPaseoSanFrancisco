@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router';
-import { Users, Tag, Store, Ticket, Package, CreditCard, Calendar, SlidersHorizontal, Printer, Receipt, CloudUpload, ShieldAlert } from 'lucide-react';
+import { Users, Tag, Store, Ticket, Package, CreditCard, Calendar, SlidersHorizontal, Printer, Receipt, CloudUpload, ShieldAlert, IdCard } from 'lucide-react';
 import { useAuth } from '@/app/components/AuthContext';
 import { esSupervisorContingencia } from '@/lib/api/contingencia';
 
@@ -83,6 +83,12 @@ export function ConfigDashboard() {
       description: 'Configura los datos para el envío de correo',
       icon: SlidersHorizontal,
       path: '/configuracion/parametrizaciones',
+    },
+    {
+      title: 'Consulta de cédula',
+      description: 'Activa o desactiva la consulta de datos del cliente por webservice',
+      icon: IdCard,
+      path: '/configuracion/consulta-cedula',
     },
     {
       title: 'Facturas',

@@ -11,6 +11,7 @@ import { EntregablesCRUD } from '@/app/pages/crud/EntregablesCRUD';
 import { MetodosPagoCRUD } from '@/app/pages/crud/MetodosPagoCRUD';
 import { EventosCampanas } from '@/app/pages/EventosCampanas';
 import { Parametrizaciones } from '@/app/pages/Parametrizaciones';
+import { ConsultaCedulaConfig } from '@/app/pages/ConsultaCedulaConfig';
 import { ImpresoraPOS } from '@/app/pages/ImpresoraPOS';
 import { FacturasAdmin } from '@/app/pages/FacturasAdmin';
 import { ManualImpresoraPOS } from '@/app/pages/ManualImpresoraPOS';
@@ -65,6 +66,7 @@ export default function App() {
       <Route path="configuracion/metodos-pago" element={<ProtegidoPorContingencia titulo="Métodos de pago"><MetodosPagoCRUD /></ProtegidoPorContingencia>} />
       <Route path="configuracion/eventos-campanas" element={<ProtegidoPorContingencia titulo="Eventos y campañas"><EventosCampanas /></ProtegidoPorContingencia>} />
       <Route path="configuracion/parametrizaciones" element={<Parametrizaciones />} />
+      <Route path="configuracion/consulta-cedula" element={<ConsultaCedulaConfig />} />
       <Route path="configuracion/facturas" element={<ProtegidoPorContingencia titulo="Facturas"><FacturasAdmin /></ProtegidoPorContingencia>} />
       <Route path="configuracion/impresora-pos" element={<ImpresoraPOS />} />
       <Route path="configuracion/impresora-pos/manual" element={<ManualImpresoraPOS />} />

@@ -110,6 +110,12 @@ export interface ParametrizacionCorreo {
   updated_at: string;
 }
 
+export interface ConfiguracionSistema {
+  consulta_cedula_activa: boolean;
+  consulta_cedula_timeout_segundos: number;
+  updated_at: string | null;
+}
+
 export interface Factura {
   id: string;
   evento_id: string;
