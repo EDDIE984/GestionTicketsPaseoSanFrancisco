@@ -193,6 +193,11 @@ export function Registro() {
   const [localesDisponibles, setLocalesDisponibles] = useState<LocalDisponible[]>([]);
   const [metodosPagoDisponibles, setMetodosPagoDisponibles] = useState<MetodoPagoDisponible[]>([]);
   const [facturas, setFacturas] = useState<FacturaVista[]>([]);
+  // Consulta de cédula por webservice (se activa/desactiva en Configuración → Consulta de cédula)
+  const [configCedula, setConfigCedula] = useState(CONFIGURACION_SISTEMA_DEFAULT);
+  const [consultandoWebservice, setConsultandoWebservice] = useState(false);
+  const [segundosRestantesCedula, setSegundosRestantesCedula] = useState(0);
+  const consultaCedulaAbortRef = useRef<AbortController | null>(null);
   const [cargandoDatos, setCargandoDatos] = useState(true);
 
   useEffect(() => {
@@ -279,11 +284,6 @@ export function Registro() {
   const [genero, setGenero] = useState('');
   const [consultandoCedula, setConsultandoCedula] = useState(false);
   const [ultimaCedulaConsultada, setUltimaCedulaConsultada] = useState('');
-  // Consulta de cédula por webservice (se activa/desactiva en Configuración → Consulta de cédula)
-  const [configCedula, setConfigCedula] = useState(CONFIGURACION_SISTEMA_DEFAULT);
-  const [consultandoWebservice, setConsultandoWebservice] = useState(false);
-  const [segundosRestantesCedula, setSegundosRestantesCedula] = useState(0);
-  const consultaCedulaAbortRef = useRef<AbortController | null>(null);
   const [guardandoFacturas, setGuardandoFacturas] = useState(false);
   const [validandoFactura, setValidandoFactura] = useState(false);
   const [marcandoImpresion, setMarcandoImpresion] = useState(false);
