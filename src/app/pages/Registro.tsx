@@ -752,7 +752,10 @@ export function Registro() {
     setConsultandoCedula(true);
     try {
       const clienteExiste = await cargarClienteGuardado(cedulaLimpia);
-      if (clienteExiste) return;
+      if (clienteExiste) {
+        setConsultandoCedula(false);
+        return;
+      }
     } catch {
       setConsultandoCedula(false);
       toast.error('No se pudo consultar la cédula');
